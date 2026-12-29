@@ -19,6 +19,9 @@ def _vol():
 def _rel(p): return Path(p).resolve().relative_to(DATA.resolve()).as_posix()          # lève si le chemin sort du dossier de données
 
 
+def _missing(e): return type(e).__name__ in ("FileNotFoundError", "NotFoundError")
+
+
 def push(*files):
     if not VOLUME: return
     F = [Path(f) for f in files if Path(f).is_file()]
@@ -39,7 +42,8 @@ def ensure(p) -> Path:
                 with open(t, "wb") as o:
                     for c in _vol().read_file(rel): o.write(c)
                 t.replace(p)
-            except FileNotFoundError: pass
+            except Exception as e:
+                if not _missing(e): raise
             finally: t.unlink(missing_ok=True)
     return p
 
@@ -48,4 +52,5 @@ def remove(*paths, folder=False):
     if not VOLUME: return
     for p in paths:
         try: _vol().remove_file("/" + _rel(p), recursive=folder)
-        except FileNotFoundError: pass
+        except Exception as e:
+            if not _missing(e): raise

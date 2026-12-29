@@ -13,6 +13,17 @@ navigateur (studio/web)  ->  API FastAPI, 127.0.0.1 seulement (api.py)
 
 Le code est dans le dépôt, les modèles et l'environnement Python dans `~/studio_vocal`, les projets dans `data/`. Les deux derniers se déplacent avec `STUDIO_HOME` et `STUDIO_DATA`.
 
+## Mode en ligne
+
+`STUDIO_ONLINE=1` change quatre choses, sans autre version du code : PostgreSQL au lieu de SQLite (`store.py`), volume Modal au lieu du disque (`storage.py`), conteneurs au lieu de processus (`jobs.py`), session exigée (`security.py`, `auth.py`). Entraînement et import de modèles restent réservés à l'ordinateur.
+
+| Décision | Raison |
+|---|---|
+| Un seul code pour les deux modes | Rien de payant ni de distant n'est obligatoire, et chaque correction sert aux deux. |
+| Base hors du volume | Un volume partagé ne supporte pas les écritures concurrentes d'un même fichier, donc pas SQLite. |
+| Volume lu par son interface, non monté | Recharger un volume monté le rend vide un instant pour tous les visiteurs. |
+| Interface sans framework | Aucune étape de construction, aucune dépendance JavaScript à surveiller. |
+
 ## Décisions
 
 | Décision | Raison |

@@ -50,16 +50,18 @@ def get(home, rel, url):
 
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument("--zero-shot", action="store_true"); a.add_argument("--cuda", help="ex. cu128"); a.add_argument("--home", default=os.environ.get("STUDIO_HOME", str(Path.home() / "studio_vocal"))); a = a.parse_args(); home = Path(a.home); home.mkdir(parents=True, exist_ok=True)
+    a = argparse.ArgumentParser(); a.add_argument("--zero-shot", action="store_true"); a.add_argument("--models-only", action="store_true", help="modèles et outils, sans environnement Python"); a.add_argument("--cuda", help="ex. cu128"); a.add_argument("--home", default=os.environ.get("STUDIO_HOME", str(Path.home() / "studio_vocal"))); a = a.parse_args(); home = Path(a.home); home.mkdir(parents=True, exist_ok=True)
     if sys.version_info < (3, 11): raise SystemExit("Python 3.11 ou plus récent est nécessaire.")
     if not shutil.which("ffmpeg"): raise SystemExit("FFmpeg manque. Windows : winget install Gyan.FFmpeg   Linux : sudo apt install ffmpeg")
     need = 7 if a.zero_shot else 4
     if not (home / "venv").exists() and shutil.disk_usage(home).free < need * 2**30: raise SystemExit(f"Il faut {need} Go libres dans {home}. Choisissez un autre disque avec --home.")
     py = home / "venv" / ("Scripts/python.exe" if WIN else "bin/python")
-    if not py.exists(): print("Environnement Python"); venv.create(home / "venv", with_pip=True)
-    pip = [str(py), "-m", "pip", "install", "-q", "--no-cache-dir"]
-    print("Bibliothèques (plusieurs minutes)"); req = (ROOT / "requirements.lock").read_text().splitlines(); T = [r for r in req if r.startswith(("torch==", "torchaudio=="))]; N = [r for r in req if r.startswith(("demucs==", "openunmix=="))]
-    subprocess.check_call([*pip, *[t.split("+")[0] for t in T], "--index-url", f"https://download.pytorch.org/whl/{a.cuda or 'cpu'}"]); subprocess.check_call([*pip, *[r for r in req if r and r not in T + N]]); subprocess.check_call([*pip, "--no-deps", *N])
+    if a.models_only: py = Path(sys.executable)
+    else:
+        if not py.exists(): print("Environnement Python"); venv.create(home / "venv", with_pip=True)
+        pip = [str(py), "-m", "pip", "install", "-q", "--no-cache-dir"]
+        print("Bibliothèques (plusieurs minutes)"); req = (ROOT / "requirements.lock").read_text().splitlines(); T = [r for r in req if r.startswith(("torch==", "torchaudio=="))]; N = [r for r in req if r.startswith(("demucs==", "openunmix=="))]
+        subprocess.check_call([*pip, *[t.split("+")[0] for t in T], "--index-url", f"https://download.pytorch.org/whl/{a.cuda or 'cpu'}"]); subprocess.check_call([*pip, *[r for r in req if r and r not in T + N]]); subprocess.check_call([*pip, "--no-deps", *N])
     files = {**CORE, **(ZERO if a.zero_shot else {})}
     if WIN: files["tools/dfn/deep-filter.exe"] = DFN + "x86_64-pc-windows-msvc.exe"; files["tools/fluidsynth/fs.zip"] = FS
     else: files["tools/dfn/deep-filter"] = DFN + ("aarch64-unknown-linux-gnu" if platform.machine() == "aarch64" else "x86_64-unknown-linux-musl")
@@ -72,6 +74,7 @@ def main():
     if a.zero_shot: subprocess.check_call([str(py), str(ROOT / "scripts" / "slim.py")], env={**os.environ, "STUDIO_HOME": str(home)})
     if not (home / "engines/seed-vc").exists() and shutil.which("git"):          # fournit aussi CAM++ (mesure de similarité)
         subprocess.check_call(["git", "clone", "-q", "https://github.com/Plachtaa/seed-vc", str(home / "engines/seed-vc")]); LOCK.get("seed-vc") and subprocess.check_call(["git", "-C", str(home / "engines/seed-vc"), "checkout", "-q", LOCK["seed-vc"]])
+    if a.models_only: return
     (ROOT / ".studio_home").write_text(str(home), "utf8"); subprocess.call([str(py), "-X", "utf8", str(ROOT / "scripts" / "doctor.py")], cwd=ROOT); print("Installation terminée. Lancez " + ("lancer.bat" if WIN else "./lancer.sh"))
 
 

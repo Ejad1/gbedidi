@@ -11,6 +11,7 @@ HOP = 0.01  # s : pas de toutes les courbes de hauteur du studio
 @lru_cache(4)
 def session(path: str):
     import onnxruntime as ort
+    if hasattr(ort, "preload_dlls") and "CUDAExecutionProvider" in ort.get_available_providers(): import torch; ort.preload_dlls()      # bibliothèques CUDA livrées avec PyTorch
     o = ort.SessionOptions()
     o.intra_op_num_threads = threads()
     o.enable_cpu_mem_arena = False       # rend la mémoire entre deux appels

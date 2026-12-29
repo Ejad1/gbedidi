@@ -45,3 +45,5 @@ Un modèle RVC trouvé en ligne n'offre souvent aucune garantie de consentement 
 - https://huggingface.co/TigreGotico/voiceclonnx-rvc (ContentVec ONNX)
 - https://github.com/marl/crepe · https://github.com/CNChTu/FCPE · https://github.com/Dream-High/RMVPE
 - https://github.com/adefossez/demucs · https://github.com/Rikorose/DeepFilterNet · https://github.com/spotify/pedalboard · https://github.com/FluidSynth/fluidsynth
+
+Vitesse et hauteur : filtre Rubber Band de FFmpeg (GPL, programme externe). Hauteur mesurée après accélération de 25 % sur le vrai chant : écart médian inférieur à 1 cent.

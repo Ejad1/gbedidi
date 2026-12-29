@@ -65,3 +65,10 @@ def test_type_parole_ou_chant(voice):
     from studio import pitch
     assert nature.steady(pitch.f0(voice)[0]) > .27
     t = np.arange(400) / 100; f = 120 * 2 ** (np.abs((t * 2.2) % 2 - 1) * 5 / 12); assert nature.steady(f) < .2              # parole : la hauteur glisse sans cesse
+
+
+def test_transposer_une_chanson_monte_aussi_la_musique():
+    from studio import store, voices
+    store.con(); voices.seed_catalog(); d, _ = agent.rules("mets une voix d'homme et monte de 2 demi-tons"); P = agent.build(agent.merge({}, d), "a", {"duration": 60}, {}, typ="chanson"); i = [s["as"] for s in P]
+    assert i.index("hauteur") < i.index("sep") and all(not s["params"].get("semitones") and not s["params"].get("transpose") for s in P) and "$sep.instrumental" in next(s for s in P if s["as"] == "remix")["params"]["tracks"]
+    d, _ = agent.rules("mets une voix féminine et garde la musique"); assert "style" not in d

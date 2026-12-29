@@ -91,7 +91,7 @@ def analyze_signal(x, info=None, bpm=None) -> dict:
 def advise(r):
     a, s = [], {"denoise": .35, "dereverb": 0.0, "restore": 0.0, "level": "leger", "separate": False}
     t = r["nature"]["type"]; sung = t == "chant"
-    if t == "chanson": a.append("Chanson avec musique : séparez la voix pour la travailler seule, la musique d'origine est gardée à côté."); s["separate"] = True
+    if t == "chanson": a.append("Chanson avec musique : séparez la voix pour la travailler seule, la musique d'origine est gardée à côté."); return a + ["Les mesures de la voix (bruit, justesse, registre) seront fiables après la séparation."], {**s, "separate": True, "level": None}
     if t in ("musique", "autre"): return ["Aucune voix à traiter : utilisez Retoucher pour couper, changer la vitesse ou la hauteur, égaliser, ajouter des effets."], {**s, "level": None}
     if r["snr_db"] < 25: a.append("Bruit de fond marqué : débruitage conseillé."); s["denoise"] = .75
     elif r["snr_db"] < 40: s["denoise"] = .5

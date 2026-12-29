@@ -57,7 +57,7 @@ def fluidsynth() -> str | None: return _tool("fluidsynth", "fluidsynth")
 def threads() -> int:
     """Cœurs physiques : l'hyperthreading n'accélère pas les produits matriciels."""
     import psutil
-    return max(1, psutil.cpu_count(logical=False) or 1)
+    return int(os.environ.get("STUDIO_THREADS", 0)) or max(1, psutil.cpu_count(logical=False) or 1)      # un conteneur voit tous les cœurs de son hôte
 
 
 def device() -> str:

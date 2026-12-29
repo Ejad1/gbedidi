@@ -1,6 +1,6 @@
-# Studio vocal local
+# Gbedidi
 
-Studio de voix chantée et de production musicale qui tourne entièrement sur votre ordinateur. Aucune API payante, aucun compte, aucun envoi de fichier. Conçu en pensant au chant en éwé, mina, kabyè, français et anglais : la voix est convertie directement, sans passer par une transcription, donc sans qu'un modèle ait besoin de connaître la langue.
+Studio vocal et musical. **Sur votre ordinateur**, il tourne entièrement chez vous : aucune API payante, aucun compte, aucun envoi de fichier. **En ligne**, le même studio ajoute comptes, historique et quotas pour être partagé ([déploiement](docs/DEPLOIEMENT.md), prêt mais pas encore exécuté). Conçu en pensant au chant en éwé, mina, kabyè, français et anglais : la voix est convertie directement, sans passer par une transcription, donc sans qu'un modèle ait besoin de connaître la langue.
 
 ## Installer
 
@@ -22,9 +22,9 @@ Sous Linux : `python3 scripts/install.py` puis `./lancer.sh`. **Ce chemin est é
 
 ## Utiliser
 
-1. Déposez un chant (WAV, MP3, FLAC, M4A, OGG, note vocale WhatsApp).
+1. Déposez un son : chant, voix parlée, chanson complète, musique seule ou bruitage. Formats audio courants, notes vocales WhatsApp et vidéos. Le type est reconnu, vous pouvez le corriger.
 2. Écrivez votre demande, par exemple : « Transforme cette chanson en voix féminine naturelle, corrige légèrement les fausses notes et ajoute un accompagnement gospel avec piano, basse et percussions africaines. »
-3. Écoutez, puis demandez une retouche : « ajoute de l'orgue, un peu plus de basse ». Seul ce qui change est recalculé.
+3. Écoutez, puis demandez une retouche : « ajoute de l'orgue, un peu plus de basse ». Seul ce qui change est recalculé. Les retouches se demandent aussi : « coupe les 10 premières secondes », « accélère de 10 % », « mets une voix d'homme et garde la musique ».
 
 Les onglets permettent de tout régler à la main. L'original n'est jamais modifié et chaque prise reste dans l'historique.
 
@@ -32,6 +32,9 @@ Les onglets permettent de tout régler à la main. L'original n'est jamais modif
 
 | Fonction | État |
 |---|---|
+| Retouches libres sur tout son ou une zone : couper, assembler, vitesse, hauteur, volume, fondus, égalisation, effets | opérationnel |
+| Reconnaissance du type de son | opérationnel, essayée sur six sons seulement |
+| Comptes, historique, quotas, PostgreSQL | opérationnel sur cette machine, pas encore déployé |
 | Import, analyse, nettoyage, justesse, éditeur de notes | opérationnel |
 | Conversion par les 12 voix fournies, variantes, force réglable, mélange de voix | opérationnel |
 | Chœurs, accompagnement (12 styles), accords modifiables, mixage, mastering, exports, MIDI | opérationnel ; rendu de maquette, voir les limites |
@@ -50,7 +53,7 @@ Les onglets permettent de tout régler à la main. L'original n'est jamais modif
 
 ## Documentation
 
-[Architecture et décisions](docs/ARCHITECTURE.md) · [Modèles comparés et licences](docs/MODELES.md) · [Résultats mesurés](docs/RESULTATS.md) · [Évaluation par des locuteurs](docs/EVALUATION_LOCUTEURS.md) · [Feuille de route](docs/FEUILLE_DE_ROUTE.md)
+[Architecture et décisions](docs/ARCHITECTURE.md) · [Modèles comparés et licences](docs/MODELES.md) · [Résultats mesurés](docs/RESULTATS.md) · [Évaluation par des locuteurs](docs/EVALUATION_LOCUTEURS.md) · [Feuille de route](docs/FEUILLE_DE_ROUTE.md) · [Sécurité](docs/SECURITE.md) · [Déploiement](docs/DEPLOIEMENT.md) · [Charte](docs/DESIGN.md)
 
 ## Consentement
 

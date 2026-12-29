@@ -202,7 +202,8 @@ def build(state, source, an=None, adv=None, owner="local", typ="chant"):
         elif e["do"] == "vitesse": left /= e["factor"]
         E.append(e)
     if E: S.append({"op": "edit", "as": "retouche", "params": {"asset": cur, "steps": E}}); cur = "$retouche"
-    if state["semitones"] and not (state["voice"] or state["gender"]) and (typ in ("musique", "chanson", "autre") or not state["tune"]): S.append({"op": "edit", "as": "hauteur", "params": {"asset": cur, "steps": [{"do": "hauteur", "semitones": max(-12, min(12, state["semitones"]))}]}}); cur = "$hauteur"
+    if state["semitones"] and (typ in ("musique", "chanson", "autre") or not (state["voice"] or state["gender"] or state["tune"])):      # chanson : la voix ET la musique montent ensemble
+        S.append({"op": "edit", "as": "hauteur", "params": {"asset": cur, "steps": [{"do": "hauteur", "semitones": max(-12, min(12, state["semitones"]))}]}}); cur = "$hauteur"; state = {**state, "semitones": None}
     if typ in ("musique", "autre"):
         if not S: raise ValueError("Cet enregistrement ne contient pas de voix : demandez une retouche (couper, vitesse, hauteur, écho, fondu…).")
         return S
@@ -247,7 +248,7 @@ def interpret(pid, text, source, model=None, owner="local"):
                 if k not in d and not (k in ("only", "remove") and ("only" in d or "add" in d or "remove" in d)): d[k] = v; why.append(f"{k} : {v} (LLM)")
         except Exception as e: why.append(f"LLM indisponible ({type(e).__name__}) : règles seules")
     if not d: return {"intent": {}, "steps": [], "summary": [], "engine": eng}
-    P = store.project(pid); a = store.asset(source); an = a["meta"].get("analysis"); typ = ((an or {}).get("nature") or {}).get("type", "chant"); old = P["state"].get("intent") or {}
+    P = store.project(pid); a = store.asset(source); an = a["meta"].get("analysis") or next((x["meta"].get("analysis") for x in store.all("SELECT * FROM assets WHERE project=? AND kind='source' ORDER BY created", pid)), None); an = an and {**an, "duration": a["meta"].get("duration", an["duration"])}; typ = ((an or {}).get("nature") or {}).get("type", "chant"); old = P["state"].get("intent") or {}
     if not old and set(d) <= {"edits", "semitones", "undo"}: old = {"clean": False, "tune": None}          # « coupe le début » ne demande pas de nettoyer
     if d.get("semitones") is not None and re.search(r"seulement|juste", norm(text)): old = {**old, "tune": None}
     state = merge(old, d)

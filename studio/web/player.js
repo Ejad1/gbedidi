@@ -6,7 +6,7 @@ export class Player {
   async load(id) {
     this.ctx ??= new AudioContext({ sampleRate: 48000 });
     if (!this.buf.has(id)) {
-      const r = await fetch(`/api/assets/${id}/file`); if (!r.ok) throw new Error("Piste illisible");
+      const r = await fetch(`/api/assets/${id}/file?format=${this.format || "wav"}`); if (!r.ok) throw new Error("Piste illisible");
       this.buf.set(id, await this.ctx.decodeAudioData(await r.arrayBuffer()));
       while (this.buf.size > 24) { const k = [...this.buf.keys()].find(k => !this.list.some(t => t.id === k)); if (!k) break; this.buf.delete(k); }   // mémoire bornée
     }

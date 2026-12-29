@@ -13,3 +13,4 @@ __pycache__/
 *.onnx
 .studio_home
 resultats/
+data_essai/

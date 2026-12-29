@@ -7,13 +7,15 @@ from . import store
 
 APP, TIMEOUT = os.environ.get("STUDIO_MODAL_APP", ""), int(os.environ.get("STUDIO_JOB_TIMEOUT", 900))
 
+LIGHT = {"edit", "mix", "tune", "accompany"}                 # sans réseau de neurones lourd : processeur seul, dix fois moins cher
+
 
 def submit(j):
     """Confie la tâche à Modal (sans effet en local, où Runner la prend)."""
     if not APP: return j
     try:
         import modal
-        store.run("UPDATE jobs SET call=? WHERE id=?", modal.Function.from_name(APP, "travail").spawn(j["id"]).object_id, j["id"])
+        store.run("UPDATE jobs SET call=? WHERE id=?", modal.Function.from_name(APP, "leger" if j["op"] in LIGHT else "travail").spawn(j["id"]).object_id, j["id"])
     except Exception as e:
         print(f"envoi impossible : {type(e).__name__}", flush=True); store.run("UPDATE jobs SET status='erreur', error='Le service de calcul ne répond pas. Réessayez dans un instant.', ended=? WHERE id=?", time.time(), j["id"])
     return store.one("SELECT * FROM jobs WHERE id=?", j["id"])

@@ -310,7 +310,9 @@ def run(pid: str, op: str = Body(max_length=20), params: dict = Body(), u=Me):
     for i in A: own_asset(i, u, pid)
     if q.get("arrangement") and own_asset(q["arrangement"], u, pid)["kind"] != "arrangement": raise ValueError("Cette piste n'est pas un accompagnement.")
     for i in V: own_voice(i, u)
-    return enqueue(op, q, u, pid)
+    j = enqueue(op, q, u, pid); it = store.project(pid)["state"].get("intent")
+    if op == "edit" and it and it.get("edits"): store.set_state(pid, intent={**it, "edits": []})      # déjà contenues dans la prise retouchée à la main : ne pas les appliquer deux fois
+    return j
 @app.get("/api/jobs")
 def alljobs(u=Me):
     if ONLINE: jobs.reap()

@@ -1,7 +1,7 @@
 """Opérations du studio. Chacune lit des pistes, en produit de nouvelles, vérifie les fichiers et ne détruit rien.
 Le résultat est mis en cache par (opération, paramètres, entrées) : relancer à l'identique est instantané."""
 from __future__ import annotations
-import json
+import json, re
 from functools import lru_cache
 from pathlib import Path
 import numpy as np
@@ -93,8 +93,9 @@ def retouch(pid, a, q, key, progress):
         b = store.asset(i)
         if b["project"] != pid: raise ValueError("Cette piste appartient à un autre projet.")
         return audio.load_native(store.path(b))
+    n = store.one("SELECT count(*) n FROM assets WHERE project=? AND op='retouch'", pid)["n"] + 1
     y = edit.apply(x, q["steps"], other, progress); k = a["kind"] if a["kind"] in ("master", "acappella", "instrumental") else "retouche"
-    return [_put(pid, "retouch", k, a["label"].removesuffix(" (retouché)") + " (retouché)", y, a["id"], q, key, {"offset_changed": edit.moves_time(q["steps"])})]
+    return [_put(pid, "retouch", k, re.sub(r" \(retouche \d+\)$", "", a["label"]) + f" (retouche {n})", y, a["id"], q, key, {"offset_changed": edit.moves_time(q["steps"])})]
 
 
 # ---------------------------------------------------------------- conversion
