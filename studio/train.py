@@ -64,7 +64,9 @@ def closest_speaker(clips):
 
 def train(ds, name, mode="rapide", steps=300, batch=2, lr=1e-4, save_every=100, resume=None, progress=lambda *a: None):
     """mode rapide : timbre + flux + décodeur final, sans adversaire (CPU). mode complet : GAN entier (GPU conseillé)."""
-    import torch, torch.nn.functional as F, librosa
+    import shutil, torch, torch.nn.functional as F, librosa
+    need = 0.3 + .04 * (steps / save_every)
+    if shutil.disk_usage(DATA).free / 2**30 < need: raise RuntimeError(f"Espace disque insuffisant : {need:.1f} Go nécessaires pour les checkpoints.")
     from .vendor.rvc import commons, losses
     from .vendor.rvc.models import MultiPeriodDiscriminatorV2
     torch.set_num_threads(threads()); torch.manual_seed(0); dev = device(); d = SETS / ds; info = json.loads((d / "dataset.json").read_text("utf8"))
@@ -101,9 +103,11 @@ def train(ds, name, mode="rapide", steps=300, batch=2, lr=1e-4, save_every=100, 
         with torch.no_grad(): v = float(np.mean([float(forward([i])[2]) for i in val for _ in range(2)]))
         G.train(); rng = keep; torch.set_rng_state(st); return v
     log = open(out / "metrics.jsonl", "a", encoding="utf8"); t0 = time.time(); best = min([h["val_mel"] for h in hist if "val_mel" in h], default=9e9)
+    def save(o, path):
+        t = Path(path).with_suffix(".tmp"); torch.save(o, t); t.replace(path)          # jamais de checkpoint à moitié écrit
     def export(path):
         sd = {k: v.detach().cpu().half() for k, v in G.state_dict().items() if not k.startswith("enc_q")}; sd["emb_g.weight"] = sd["emb_g.weight"][:1]
-        torch.save({"weight": sd, "config": [*rvc.CFG[:1], 32, *rvc.CFG[2:], 1, 256, SR], "version": "v2", "f0": 1, "sr": "48k", "info": f"{name} {mode}"}, path)
+        save({"weight": sd, "config": [*rvc.CFG[:1], 32, *rvc.CFG[2:], 1, 256, SR], "version": "v2", "f0": 1, "sr": "48k", "info": f"{name} {mode}"}, path)
     if start == 0: v0 = best = validate(); log.write(json.dumps({"step": 0, "val_mel": v0}) + "\n"); log.flush(); export(out / "model.pth")
     for step in range(start + 1, start + steps + 1):
         y, w, lm, kl = forward(list(rng.choice(tr, min(batch, len(tr)), replace=False))); m = {"step": step, "mel": round(float(lm), 4), "kl": round(float(kl), 3)}
@@ -114,7 +118,7 @@ def train(ds, name, mode="rapide", steps=300, batch=2, lr=1e-4, save_every=100, 
         if not torch.isfinite(lg): raise RuntimeError("Entraînement divergent (perte non finie) : baissez le taux d'apprentissage.")
         og.zero_grad(); lg.backward(); torch.nn.utils.clip_grad_norm_(P, 10 if not full else 1e3); og.step()
         if step % save_every == 0 or step == start + steps:
-            m["val_mel"] = round(validate(), 4); export(out / f"step_{step}.pth"); torch.save({"g": G.state_dict(), "step": step}, out / "ckpt.pt")
+            m["val_mel"] = round(validate(), 4); export(out / f"step_{step}.pth"); save({"g": G.state_dict(), "step": step}, out / "ckpt.pt")
             if m["val_mel"] < best: best = m["val_mel"]; export(out / "model.pth"); m["best"] = True
         log.write(json.dumps(m) + "\n"); log.flush(); el = time.time() - t0; k = step - start
         progress(k / steps * .97, f"Étape {step}/{start + steps} · mel {m['mel']:.3f} · reste {el / k * (steps - k) / 60:.0f} min")

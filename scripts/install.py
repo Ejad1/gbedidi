@@ -35,8 +35,13 @@ def sha(p):
     return h.hexdigest()
 
 
+SLIM = {"models/seedvc/dit_f0_44k.pth": "dit16.pth", "models/seedvc/bigvgan/bigvgan_generator.pt": "generator16.pt", "models/seedvc/whisper-small/model.safetensors": "encoder16.safetensors"}
+
+
 def get(home, rel, url):
-    p = home / rel; want = LOCK.get(rel)
+    p = home / rel;
+    if rel in SLIM and p.with_name(SLIM[rel]).exists(): return f"déjà là   {rel} (réduit)"
+    want = LOCK.get(rel)
     if p.exists() and (not want or sha(p) == want): return f"déjà là   {rel}"
     p.parent.mkdir(parents=True, exist_ok=True); t = p.with_name(p.name + ".part")
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "studio-install"}), timeout=60) as r, open(t, "wb") as o: shutil.copyfileobj(r, o, 1 << 20)
@@ -64,6 +69,7 @@ def main():
     else:
         os.chmod(home / "tools/dfn/deep-filter", 0o755)
         if not shutil.which("fluidsynth"): print("  FluidSynth manque : sudo apt install fluidsynth")
+    if a.zero_shot: subprocess.check_call([str(py), str(ROOT / "scripts" / "slim.py")], env={**os.environ, "STUDIO_HOME": str(home)})
     if not (home / "engines/seed-vc").exists() and shutil.which("git"):          # fournit aussi CAM++ (mesure de similarité)
         subprocess.check_call(["git", "clone", "-q", "https://github.com/Plachtaa/seed-vc", str(home / "engines/seed-vc")]); LOCK.get("seed-vc") and subprocess.check_call(["git", "-C", str(home / "engines/seed-vc"), "checkout", "-q", LOCK["seed-vc"]])
     (ROOT / ".studio_home").write_text(str(home), "utf8"); subprocess.call([str(py), "-X", "utf8", str(ROOT / "scripts" / "doctor.py")], cwd=ROOT); print("Installation terminée. Lancez " + ("lancer.bat" if WIN else "./lancer.sh"))

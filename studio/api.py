@@ -1,6 +1,6 @@
 """API locale. N'écoute que sur 127.0.0.1 et refuse les requêtes d'autres origines."""
 from __future__ import annotations
-import json, re, shutil, time, zipfile
+import json, pickle, re, shutil, zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
@@ -197,7 +197,7 @@ def ask(pid: str, text: str = Body(), asset: str = Body(), llm: str | None = Bod
 @app.get("/api/voices")
 def vlist(): return store.all("SELECT id,name,kind,meta,created FROM voices ORDER BY kind DESC, name")
 @app.post("/api/voices")
-async def vadd(kind: str = Form(), name: str = Form(), meta: str = Form(), file: UploadFile = File(), index: UploadFile | None = File(None)):
+async def vadd(kind: str = Form(), name: str = Form(""), meta: str = Form(), file: UploadFile = File(), index: UploadFile | None = File(None)):
     m = json.loads(meta); m = {k: m[k] for k in ("owner", "license", "source", "consent", "gender", "language", "notes", "f0_hz") if k in m}; tmp = config.DATA / "tmp"; ps = []
     try:
         ps.append(await keep(file, tmp, audio.EXTS if kind == "zero_shot" else {".pth"} if kind == "importe" else {".zip"}))
@@ -207,7 +207,7 @@ async def vadd(kind: str = Form(), name: str = Form(), meta: str = Form(), file:
         if kind == "importe": return voices.import_rvc(ps[0], ps[1] if len(ps) > 1 else None, name.strip(), m)
         if kind == "archive": return voices.reimport(ps[0])
         raise ValueError("Type de voix inconnu")
-    except (RuntimeError, KeyError, EOFError) as e: raise ValueError(f"Modèle illisible ou incompatible : {str(e)[:200]}")
+    except (pickle.UnpicklingError, zipfile.BadZipFile, RuntimeError, KeyError, EOFError, TypeError): raise ValueError("Modèle illisible ou incompatible. Formats acceptés : RVC v2 avec hauteur (.pth récent) ou archive exportée par ce studio.")
     finally:
         for p in ps: p.unlink(missing_ok=True)
 @app.post("/api/voices/mix")

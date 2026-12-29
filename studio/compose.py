@@ -9,7 +9,7 @@ from . import theory
 QUAL = {"": [0, 4, 7], "m": [0, 3, 7], "7": [0, 4, 7, 10], "maj7": [0, 4, 7, 11], "m7": [0, 3, 7, 10],
         "dim": [0, 3, 6], "sus4": [0, 5, 7], "add9": [0, 4, 7, 14], "m9": [0, 3, 7, 10, 14], "9": [0, 4, 7, 10, 14],
         "maj9": [0, 4, 7, 11, 14], "6": [0, 4, 7, 9], "m7b5": [0, 3, 6, 10], "sus2": [0, 2, 7]}
-EN = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+EN = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 # degrés (demi-tons, qualité, fonction, a priori)
 DEG_MAJ = [(0, "", "T", .30), (2, "m", "S", .02), (4, "m", "T", -.12), (5, "", "S", .22), (7, "", "D", .20), (9, "m", "T", .08)]
 DEG_MIN = [(0, "m", "T", .30), (3, "", "T", .10), (5, "m", "S", .15), (7, "m", "D", -.05), (7, "", "D", .08), (8, "", "S", .12), (10, "", "D", .10)]
@@ -57,7 +57,7 @@ def chord(root, q):
 
 def parse_chord(s):
     """'Am7', 'F#', 'Sibmaj7' -> accord. Lève ValueError si inconnu."""
-    s = s.strip(); names = {**{n: i for i, n in enumerate(EN)}, "Db": 1, "D#": 3, "Gb": 6, "G#": 8, "A#": 10,
+    s = s.strip(); names = {**{n: i for i, n in enumerate(EN)}, "C#": 1, "D#": 3, "Gb": 6, "G#": 8, "A#": 10,
                             **{n: i for i, n in enumerate(theory.NAMES)}, "Réb": 1, "Ré#": 3, "Solb": 6, "Sol#": 8, "La#": 10}
     for n in sorted(names, key=len, reverse=True):
         if s.startswith(n):

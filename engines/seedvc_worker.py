@@ -30,8 +30,10 @@ x, r = read(src), read(ref, 12)
 x16, r16 = (torchaudio.functional.resample(a, SR, 16000) for a in (x, r))
 
 say(.02, "contenu phonétique")
-from transformers import WhisperFeatureExtractor, WhisperModel
-wm = WhisperModel.from_pretrained(f"{MD}/whisper-small", local_files_only=True, dtype=torch.float32); del wm.decoder; enc = wm.encoder.to(dev).eval()
+from transformers import WhisperConfig, WhisperFeatureExtractor
+from transformers.models.whisper.modeling_whisper import WhisperEncoder
+from safetensors.torch import load_file
+enc = WhisperEncoder(WhisperConfig.from_pretrained(f"{MD}/whisper-small", local_files_only=True)); enc.load_state_dict({k: v.float() for k, v in load_file(f"{MD}/whisper-small/encoder16.safetensors").items()}); enc.to(dev).eval()
 fe = WhisperFeatureExtractor.from_pretrained(f"{MD}/whisper-small", local_files_only=True)
 def sem(w):
     h = enc(fe([w[0].numpy()], return_tensors="pt", sampling_rate=16000).input_features.to(dev)).last_hidden_state
@@ -40,7 +42,7 @@ def long(w, S=30 * 16000, O=5 * 16000):
     o, a = [sem(w[:, :S])], S
     while a < w.size(-1): o.append(sem(w[:, a - O:a - O + S])[:, O // 320:]); a += S - O
     return torch.cat(o, 1)
-Sx, Sr = long(x16), long(r16); del wm, enc; gc.collect()
+Sx, Sr = long(x16), long(r16); del enc; gc.collect()
 
 from modules.campplus.DTDNN import CAMPPlus
 cp = CAMPPlus(feat_dim=80, embedding_size=192); cp.load_state_dict(torch.load(f"{MD}/campplus_cn_common.bin", map_location="cpu", weights_only=True)); cp.eval()
@@ -51,7 +53,7 @@ say(.1, "modèle de diffusion")
 from modules.commons import build_model, recursive_munch
 from modules.audio import mel_spectrogram
 C = yaml.safe_load(open(f"{MD}/config.yml", encoding="utf8")); mp = recursive_munch(C["model_params"]); mp.dit_type = "DiT"
-net = build_model(mp, "DiT"); ck = torch.load(f"{MD}/dit_f0_44k.pth", map_location="cpu", weights_only=False, mmap=True)["net"]
+net = build_model(mp, "DiT"); ck = torch.load(f"{MD}/dit16.pth", map_location="cpu", weights_only=True, mmap=True)["net"]
 for k in net:
     own = net[k].state_dict(); w = {a.removeprefix("module."): b for a, b in ck[k].items()}
     miss = net[k].load_state_dict({a: b for a, b in w.items() if a in own and own[a].shape == b.shape}, strict=False).missing_keys
@@ -83,7 +85,7 @@ say(.78, "vocodeur")
 from modules.bigvgan import bigvgan
 from modules.bigvgan.env import AttrDict
 h = AttrDict(json.load(open(f"{MD}/bigvgan/config.json"))); voc = bigvgan.BigVGAN(h, use_cuda_kernel=False)
-voc.load_state_dict(torch.load(f"{MD}/bigvgan/bigvgan_generator.pt", map_location="cpu", weights_only=True)["generator"]); voc.remove_weight_norm(); voc.eval().to(dev)
+voc.load_state_dict(torch.load(f"{MD}/bigvgan/generator16.pt", map_location="cpu", weights_only=True)["generator"]); voc.remove_weight_norm(); voc.eval().to(dev)
 y = np.zeros(x.size(1) + SR, np.float32); pos, O = 0, ov * HOP
 f = np.linspace(0, 1, O, dtype=np.float32) ** 1
 for i, m in enumerate(mels):

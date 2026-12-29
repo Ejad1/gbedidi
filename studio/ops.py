@@ -48,7 +48,7 @@ def _an(a, bpm=None):
     """Analyse d'une piste (mémorisée dans ses métadonnées)."""
     m = a["meta"].get("analysis")
     if m and (bpm is None or m["tempo"].get("forced") == bpm): return m
-    r = analysis.analyze(store.path(a), bpm); r["tempo"]["forced"] = bpm
+    r = analysis.analyze(store.path(a), bpm); r["file"] = a["meta"].get("file") or r["file"]; r["tempo"]["forced"] = bpm
     meta = {**a["meta"], "analysis": r}; store.run("UPDATE assets SET meta=? WHERE id=?", store.js(meta), a["id"]); a["meta"] = meta
     return r
 

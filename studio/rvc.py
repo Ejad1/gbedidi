@@ -86,6 +86,8 @@ def _onnx_decoder(net, path):
                                   input_names=["z", "f", "g"], output_names=["y"], opset_version=17, dynamo=False,
                                   dynamic_axes={"z": {2: "t"}, "f": {1: "t"}, "y": {2: "s"}})
                 tmp.replace(out)
+            for old in sorted(CACHE.glob("dec_*.onnx"), key=lambda q: q.stat().st_mtime)[:-6]:      # 60 Mo pièce : on garde les 6 derniers
+                if old != out and "f0G48k" not in old.name: old.unlink(missing_ok=True)
         except Exception as e:                       # repli sûr : décodeur PyTorch
             print(f"Export ONNX indisponible ({type(e).__name__}) : décodeur PyTorch utilisé."); return None
     return str(out)

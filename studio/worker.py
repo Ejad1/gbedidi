@@ -16,6 +16,9 @@ def main(jid):
         try: psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if sys.platform == "win32" else 5)   # l'ordinateur reste utilisable
         except Exception: pass
         from . import ops
+        import shutil
+        from .config import DATA
+        if shutil.disk_usage(DATA).free < 200 * 2**20: raise RuntimeError("Moins de 200 Mo libres sur le disque des projets : libérez de la place.")
         r = ops.OPS[j["op"]](j["project"], j["params"], progress)
         m = psutil.Process().memory_info(); r = {**(r or {}), "peak_mb": round(getattr(m, "peak_wset", m.rss) / 2**20)}
         store.run("UPDATE jobs SET status='terminée', progress=1, result=?, ended=? WHERE id=?", store.js(r), time.time(), jid)

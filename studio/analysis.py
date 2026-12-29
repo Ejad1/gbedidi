@@ -47,7 +47,7 @@ def instruments(x, f, conf):
         d = np.abs(fr / f[t] - np.round(fr / f[t])) * f[t]
         out.append(P[band & (d > max(45, .12 * f[t])), t].sum() / (P[band, t].sum() + 1e-12))
     r = float(np.median(out)) if out else 1.0
-    un = f[:n] == 0; L = dsp._level(x, 30, SR)[::480][:n]
+    L = dsp._level(x, 30, SR)[::480][:n]; un = f[:len(L)] == 0
     bg = float(np.median(L[un]) - np.median(L[~un])) if un.sum() > 20 and (~un).any() else -60
     s = float(np.clip((r - .06) / .3, 0, 1) * .7 + np.clip((bg + 22) / 15, 0, 1) * .3)
     return round(s, 2)

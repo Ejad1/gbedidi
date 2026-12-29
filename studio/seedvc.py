@@ -7,7 +7,7 @@ from .config import ROOT, SEEDVC, SEEDVC_SRC, SR
 from . import audio, pitch
 
 
-def available(): return (SEEDVC / "dit_f0_44k.pth").exists() and (SEEDVC / "bigvgan" / "bigvgan_generator.pt").exists() and SEEDVC_SRC.exists()
+def available(): return (SEEDVC / "dit16.pth").exists() and (SEEDVC / "bigvgan" / "generator16.pt").exists() and SEEDVC_SRC.exists()
 
 
 def convert(x, ref, steps=12, cfg=.6, semitones=0.0, seed=0, f0=None, progress=None):
