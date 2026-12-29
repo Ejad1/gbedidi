@@ -1,0 +1,182 @@
+[
+ {
+  "id": "base042",
+  "sid": 42,
+  "name": "Féminine très douce",
+  "gender": "femme",
+  "f0_hz": 210,
+  "score": 0.922,
+  "formants": [
+   471,
+   1531,
+   2892,
+   3806
+  ],
+  "character": "Brillance 1.5 kHz, formants F2 1531 et F3 2892 Hz"
+ },
+ {
+  "id": "base064",
+  "sid": 64,
+  "name": "Féminine douce",
+  "gender": "femme",
+  "f0_hz": 210,
+  "score": 0.922,
+  "formants": [
+   481,
+   1485,
+   2783,
+   3833
+  ],
+  "character": "Brillance 1.6 kHz, formants F2 1485 et F3 2783 Hz"
+ },
+ {
+  "id": "base043",
+  "sid": 43,
+  "name": "Féminine ronde",
+  "gender": "femme",
+  "f0_hz": 210,
+  "score": 0.924,
+  "formants": [
+   482,
+   1668,
+   2918,
+   3749
+  ],
+  "character": "Brillance 1.6 kHz, formants F2 1668 et F3 2918 Hz"
+ },
+ {
+  "id": "base005",
+  "sid": 5,
+  "name": "Féminine équilibrée",
+  "gender": "femme",
+  "f0_hz": 210,
+  "score": 0.927,
+  "formants": [
+   487,
+   1641,
+   2962,
+   3846
+  ],
+  "character": "Brillance 1.7 kHz, formants F2 1641 et F3 2962 Hz"
+ },
+ {
+  "id": "base035",
+  "sid": 35,
+  "name": "Féminine claire",
+  "gender": "femme",
+  "f0_hz": 210,
+  "score": 0.918,
+  "formants": [
+   494,
+   1834,
+   2940,
+   4261
+  ],
+  "character": "Brillance 1.8 kHz, formants F2 1834 et F3 2940 Hz"
+ },
+ {
+  "id": "base010",
+  "sid": 10,
+  "name": "Féminine brillante",
+  "gender": "femme",
+  "f0_hz": 210,
+  "score": 0.931,
+  "formants": [
+   479,
+   1491,
+   2802,
+   3689
+  ],
+  "character": "Brillance 1.8 kHz, formants F2 1491 et F3 2802 Hz"
+ },
+ {
+  "id": "base037",
+  "sid": 37,
+  "name": "Masculine très douce",
+  "gender": "homme",
+  "f0_hz": 122,
+  "score": 0.937,
+  "formants": [
+   456,
+   1319,
+   2488,
+   3383
+  ],
+  "character": "Brillance 1.3 kHz, formants F2 1319 et F3 2488 Hz"
+ },
+ {
+  "id": "base002",
+  "sid": 2,
+  "name": "Masculine douce",
+  "gender": "homme",
+  "f0_hz": 122,
+  "score": 0.928,
+  "formants": [
+   430,
+   1292,
+   2568,
+   3413
+  ],
+  "character": "Brillance 1.3 kHz, formants F2 1292 et F3 2568 Hz"
+ },
+ {
+  "id": "base058",
+  "sid": 58,
+  "name": "Masculine ronde",
+  "gender": "homme",
+  "f0_hz": 122,
+  "score": 0.922,
+  "formants": [
+   479,
+   1444,
+   2851,
+   3699
+  ],
+  "character": "Brillance 1.4 kHz, formants F2 1444 et F3 2851 Hz"
+ },
+ {
+  "id": "base072",
+  "sid": 72,
+  "name": "Masculine équilibrée",
+  "gender": "homme",
+  "f0_hz": 122,
+  "score": 0.932,
+  "formants": [
+   447,
+   1415,
+   2535,
+   3550
+  ],
+  "character": "Brillance 1.5 kHz, formants F2 1415 et F3 2535 Hz"
+ },
+ {
+  "id": "base025",
+  "sid": 25,
+  "name": "Masculine claire",
+  "gender": "homme",
+  "f0_hz": 122,
+  "score": 0.931,
+  "formants": [
+   460,
+   1423,
+   2698,
+   3514
+  ],
+  "character": "Brillance 1.5 kHz, formants F2 1423 et F3 2698 Hz"
+ },
+ {
+  "id": "base016",
+  "sid": 16,
+  "name": "Masculine brillante",
+  "gender": "homme",
+  "f0_hz": 122,
+  "score": 0.925,
+  "formants": [
+   464,
+   1377,
+   2560,
+   3625
+  ],
+  "character": "Brillance 1.7 kHz, formants F2 1377 et F3 2560 Hz"
+ }
+]

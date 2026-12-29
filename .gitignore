@@ -11,3 +11,4 @@ __pycache__/
 *.flac
 *.pth
 *.onnx
+.studio_home

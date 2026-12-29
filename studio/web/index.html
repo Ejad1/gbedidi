@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio vocal</title><link rel="stylesheet" href="style.css"><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><path fill='%23232a5c' d='M0 0h8v8H0z'/><path fill='%23e8b23a' d='M1 1h2v6H1z'/><path fill='%23d9563f' d='M5 1h2v2H5zM5 5h2v2H5z'/></svg>">
+</head>
+<body class="simple">
+<header id="top">
+  <div class="proj"><select id="projects" aria-label="Projet"></select><button id="newproj" class="quiet">Nouveau projet</button></div>
+  <nav id="views" aria-label="Espaces"><button data-v="studio">Studio</button><button data-v="voix">Voix</button><button data-v="train">Entraînement</button><button data-v="sys">Système</button></nav>
+  <label class="switch"><input type="checkbox" id="adv"> Mode avancé</label>
+</header>
+<main id="main"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
