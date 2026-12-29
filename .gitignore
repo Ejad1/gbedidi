@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+/data/
+.venv/
+.pytest_cache/
+# enregistrements personnels : jamais versionnés
+*.mp3
+*.ogg
+*.wav
+*.m4a
+*.flac
+*.pth
+*.onnx
