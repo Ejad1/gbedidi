@@ -1,3 +1,5 @@
+<img src="studio/web/logo.svg" width="72" alt="">
+
 # Gbedidi
 
 Studio vocal et musical. **Sur votre ordinateur**, il tourne entièrement chez vous : aucune API payante, aucun compte, aucun envoi de fichier. **En ligne**, le même studio ajoute comptes, historique et quotas pour être partagé ([déploiement](docs/DEPLOIEMENT.md), prêt mais pas encore exécuté). Conçu en pensant au chant en éwé, mina, kabyè, français et anglais : la voix est convertie directement, sans passer par une transcription, donc sans qu'un modèle ait besoin de connaître la langue.
@@ -8,6 +10,12 @@ Il faut Python 3.11 ou plus récent, Git et FFmpeg, 4 Go libres (7 Go avec la co
 
 ```powershell
 winget install Gyan.FFmpeg
+```
+```powershell
+git clone https://github.com/Ejad1/gbedidi.git
+```
+```powershell
+cd gbedidi
 ```
 ```powershell
 python scripts\install.py --zero-shot
@@ -58,3 +66,13 @@ Les onglets permettent de tout régler à la main. L'original n'est jamais modif
 ## Consentement
 
 Le studio refuse d'ajouter ou d'entraîner une voix sans propriétaire, provenance, licence et accord déclaré. N'imitez pas quelqu'un sans son accord.
+
+## Licence
+
+Code sous [licence MIT](LICENSE), sauf :
+
+- [`engines/seedvc_worker.py`](engines/seedvc_worker.py), adapté de Seed-VC : [GPL-3.0](engines/LICENSE). C'est un programme séparé et facultatif ;
+- [`studio/vendor/rvc`](studio/vendor/rvc), repris de RVC : [MIT, de ses auteurs](studio/vendor/rvc/LICENSE) ;
+- la police [Andika](studio/web/fonts/LICENSE) : SIL OFL 1.1.
+
+Les modèles sont téléchargés à l'installation et gardent [leurs propres licences](docs/MODELES.md). Les voix fournies viennent du corpus VCTK (CC BY 4.0). Aucun enregistrement personnel n'est inclus.
