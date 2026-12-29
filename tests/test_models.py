@@ -1,6 +1,5 @@
 """Modèles neuronaux réels : conversion, entraînement (les deux modes), reprise, export. ~3 min sur CPU."""
 import json
-from pathlib import Path
 import numpy as np, pytest
 from conftest import SR, sing, SCALE
 from studio import audio, config, evaluate, rvc, store, train, voices
@@ -22,7 +21,7 @@ def test_entrainement(tmp_path, voice):
     fs = [str(audio.save(tmp_path / f"{i}.wav", sing([(m + i, d, g) for m, d, g in SCALE]))) for i in (0, 3)]; pytest.raises(ValueError, train.prepare, fs, "x", {**R, "consent": False})
     d = train.prepare(fs, "Essai", R); assert d["clips"] >= 4; v = train.train(d["id"], "Rapide", steps=4, save_every=2); assert v["meta"]["versions"] == [2, 4] and v["meta"]["val_mel_best"] <= v["meta"]["val_mel_start"]
     w = train.train(d["id"], "Complet", mode="complet", steps=2, save_every=2); w = train.train(d["id"], "Complet", mode="complet", steps=1, save_every=1, resume=w["id"]); assert w["meta"]["steps"] == 3 and w["meta"]["versions"] == [2, 3]
-    M = [json.loads(l) for l in open(Path(w["path"]).parent / "metrics.jsonl")]; assert all(np.isfinite(m.get("mel", 0)) for m in M) and "disc" in M[-1]; net, sr = rvc.load_net(w["path"]); assert np.abs(rvc.convert(voice[:SR * 2], net, sr)).max() > .01
+    M = [json.loads(l) for l in open(store.vpath(w).parent / "metrics.jsonl")]; assert all(np.isfinite(m.get("mel", 0)) for m in M) and "disc" in M[-1]; net, sr = rvc.load_net(store.vpath(w)); assert np.abs(rvc.convert(voice[:SR * 2], net, sr)).max() > .01
     z = voices.reimport(voices.export(v["id"], tmp_path / "v.zip")); assert z["kind"] == "personnalise" and z["meta"]["owner"] == R["owner"]
 
 
