@@ -80,6 +80,7 @@ def perform(pid, a, q, key, progress):
     progress(.05, "Correction de l'interprétation"); x = audio.load(store.path(a)); q = dict(q); k = q.get("key_override"); an = _an(a) if q.get("rhythm") or q.get("level") in ("equilibre", "prononce") else None
     args = {n: v for n, v in q.items() if n in ("level", "vibrato", "edits", "transpose", "formant", "retune_to_440", "expression", "correction", "stability", "rhythm", "dynamics", "drift")}
     y, info = tune.perform(x, key=k, beats=an["tempo"]["beats"] if an and an["tempo"]["confidence"] > .3 else None, progress=progress, **args)
+    y = dsp.loudness(y, float(np.clip(dsp.lufs(x), -30, -14)))          # même niveau que la source : comparaison honnête à l'oreille
     m = evaluate.tones(pitch.f0(x)[0], pitch.f0(y)[0]) if len(x) == len(y) else {}
     return [_put(pid, "perform", "amelioree", f"Voix améliorée ({q.get('level', 'leger')})", y, a["id"], q, key, {**info, **m})]
 

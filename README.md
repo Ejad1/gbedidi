@@ -1,0 +1,57 @@
+# Studio vocal local
+
+Studio de voix chantée et de production musicale qui tourne entièrement sur votre ordinateur. Aucune API payante, aucun compte, aucun envoi de fichier. Conçu en pensant au chant en éwé, mina, kabyè, français et anglais : la voix est convertie directement, sans passer par une transcription, donc sans qu'un modèle ait besoin de connaître la langue.
+
+## Installer
+
+Il faut Python 3.11 ou plus récent, Git et FFmpeg, 4 Go libres (7 Go avec la conversion zero-shot).
+
+```powershell
+winget install Gyan.FFmpeg
+```
+```powershell
+python scripts\install.py --zero-shot
+```
+```powershell
+.\lancer.bat
+```
+
+L'interface s'ouvre sur http://127.0.0.1:7870. Options d'installation : `--cuda cu128` pour une carte NVIDIA, `--home D:\studio_vocal` pour un autre disque. Relancer l'installation ne retélécharge pas ce qui est présent. Diagnostic : `python scripts\doctor.py` avec le Python du studio.
+
+Sous Linux : `python3 scripts/install.py` puis `./lancer.sh`. **Ce chemin est écrit mais n'a jamais été testé.**
+
+## Utiliser
+
+1. Déposez un chant (WAV, MP3, FLAC, M4A, OGG, note vocale WhatsApp).
+2. Écrivez votre demande, par exemple : « Transforme cette chanson en voix féminine naturelle, corrige légèrement les fausses notes et ajoute un accompagnement gospel avec piano, basse et percussions africaines. »
+3. Écoutez, puis demandez une retouche : « ajoute de l'orgue, un peu plus de basse ». Seul ce qui change est recalculé.
+
+Les onglets permettent de tout régler à la main. L'original n'est jamais modifié et chaque prise reste dans l'historique.
+
+## État des fonctions
+
+| Fonction | État |
+|---|---|
+| Import, analyse, nettoyage, justesse, éditeur de notes | opérationnel |
+| Conversion par les 12 voix fournies, variantes, force réglable, mélange de voix | opérationnel |
+| Chœurs, accompagnement (12 styles), accords modifiables, mixage, mastering, exports, MIDI | opérationnel ; rendu de maquette, voir les limites |
+| Séparation voix / instruments | opérationnel |
+| Assistant en français | opérationnel sans LLM ; Ollama facultatif et peu utile avec un petit modèle |
+| Conversion zero-shot depuis un extrait | expérimental, très lent sans GPU |
+| Réduction de réverbération, restauration des aigus | expérimental |
+| Entraînement d'une voix | rapide : opérationnel, lent sur CPU ; complet : mécanisme vérifié, qualité **non** évaluée |
+
+## Limites à connaître
+
+- **La qualité n'a pas été jugée à l'oreille.** Les contrôles sont des mesures. Seule l'écoute, notamment par des locuteurs natifs, tranche : [protocole](docs/EVALUATION_LOCUTEURS.md).
+- Un seul vrai chant (éwé, 32 s) a servi aux essais. Mina et kabyè n'ont pas été testés.
+- L'accompagnement vient d'une banque de sons généraliste et de percussions synthétisées. C'est une bonne maquette, pas une production de studio. Le MIDI et les pistes séparées servent à aller plus loin.
+- Sans GPU, une conversion prend environ 2,5 fois la durée du chant, davantage sur un extrait court.
+
+## Documentation
+
+[Architecture et décisions](docs/ARCHITECTURE.md) · [Modèles comparés et licences](docs/MODELES.md) · [Résultats mesurés](docs/RESULTATS.md) · [Évaluation par des locuteurs](docs/EVALUATION_LOCUTEURS.md) · [Feuille de route](docs/FEUILLE_DE_ROUTE.md)
+
+## Consentement
+
+Le studio refuse d'ajouter ou d'entraîner une voix sans propriétaire, provenance, licence et accord déclaré. N'imitez pas quelqu'un sans son accord.
