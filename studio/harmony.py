@@ -10,9 +10,9 @@ PRESETS = {
     "doublage": [("Doublage G", 0, 1.01, -.6, -9), ("Doublage D", 0, .99, .6, -9)],
     "tierce": [("Harmonie haute", 2, 1.03, .35, -7)],
     "duo": [("Harmonie haute", 2, 1.03, .4, -7), ("Harmonie basse", -3, .97, -.4, -8)],
-    "choeur_feminin": [("Soprano", 4, 1.16, .5, -9), ("Mezzo", 2, 1.13, -.3, -8), ("Alto", 0, 1.10, -.6, -10)],
-    "choeur_masculin": [("Ténor", 2, .97, .5, -9), ("Baryton", -3, .92, -.4, -8), ("Basse", -7, .86, 0, -9)],
-    "choeur_mixte": [("Soprano", 4, 1.16, .6, -10), ("Alto", 2, 1.12, -.5, -9), ("Ténor", -3, .95, .3, -9), ("Basse", -7, .87, -.1, -10)],
+    "choeur_feminin": [("Soprano", 4, 1.16, .5, -9), ("Mezzo", 2, 1.13, -.3, -8), ("Voix alto", 0, 1.10, -.6, -10)],
+    "choeur_masculin": [("Ténor", 2, .97, .5, -9), ("Baryton", -3, .92, -.4, -8), ("Voix basse", -7, .86, 0, -9)],
+    "choeur_mixte": [("Soprano", 4, 1.16, .6, -10), ("Voix alto", 2, 1.12, -.5, -9), ("Ténor", -3, .95, .3, -9), ("Voix basse", -7, .87, -.1, -10)],
 }
 
 

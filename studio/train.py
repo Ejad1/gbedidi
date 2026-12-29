@@ -131,11 +131,3 @@ def train(ds, name, mode="rapide", steps=300, batch=2, lr=1e-4, save_every=100, 
 def train_job(pid, prm, progress):
     v = train(prm["dataset"], prm["name"], prm.get("mode", "rapide"), int(prm.get("steps", 300)), int(prm.get("batch", 2)), float(prm.get("lr", 1e-4)), int(prm.get("save_every", 100)), prm.get("resume"), progress)
     return {"voice": v["id"], "val_mel_start": v["meta"]["val_mel_start"], "val_mel_best": v["meta"]["val_mel_best"]}
-
-
-def compare_versions(vid, clip):
-    """Même phrase passée dans chaque version enregistrée d'un modèle."""
-    v = store.voice(vid); x = audio.load(clip)[:6 * SR]; from . import evaluate; R = []
-    for p in sorted(Path(v["path"]).parent.glob("step_*.pth"), key=lambda p: int(p.stem[5:])):
-        net, sr = rvc.load_net(p); y = rvc.convert(x, net, sr); R.append({"version": int(p.stem[5:]), "phonetic": evaluate.phonetic(x, y)})
-    return R

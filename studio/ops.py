@@ -137,6 +137,20 @@ def convert(pid, a, q, key, progress):
     return out
 
 
+@_op
+def versions(pid, a, q, key, progress):
+    """Même phrase (8 s) chantée par chaque version enregistrée d'un modèle personnel, pour les départager à l'écoute."""
+    v = store.voice(q["voice"]); P = sorted(Path(v["path"]).parent.glob("step_*.pth"), key=lambda p: int(p.stem[5:]))
+    if not P: raise ValueError("Ce modèle n'a pas de versions enregistrées.")
+    x = audio.load(store.path(a)); n = 8 * SR
+    if len(x) > n: e = np.convolve(x[::480] ** 2, np.ones(800), "valid"); x = x[int(e.argmax()) * 480:][:n]            # passage le plus chanté
+    f = pitch.f0(x)[0]; st = auto_semitones(float(np.median(f[f > 0])) if (f > 0).any() else 0, v); out = []
+    for i, p in enumerate(P):
+        progress(i / len(P), f"Version {p.stem[5:]} ({i + 1}/{len(P)})"); net, sr = rvc.load_net(p); y = dsp.loudness(rvc.match_dynamics(rvc.convert(x, net, sr, 0, st), x, .8), -16)
+        out.append(_put(pid, "versions", "essai", f"{v['name']}, version {p.stem[5:]}", y, a["id"], {**q, "version": int(p.stem[5:])}, key, {"quality": evaluate.compare(x, y)}))
+    return out
+
+
 def psola_shift(x, f, tg, form):
     from . import psola
     return psola.shift(x, f, tg, form)
@@ -248,5 +262,5 @@ def _lazy(mod, fn):
     return f
 
 
-OPS = {"analyze": analyze, "separate": separate, "clean": cleanup, "tune": perform, "convert": convert, "choir": choir, "accompany": accompany, "mix": mixdown, "plan": plan,
+OPS = {"analyze": analyze, "separate": separate, "clean": cleanup, "tune": perform, "convert": convert, "choir": choir, "accompany": accompany, "mix": mixdown, "versions": versions, "plan": plan,
        "dataset": _lazy("train", "prepare_job"), "train": _lazy("train", "train_job")}

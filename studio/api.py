@@ -162,7 +162,7 @@ def export(pid: str, ids: str = "", format: str = "wav"):
 
 
 # ---- tâches
-RUN = {"analyze", "separate", "clean", "tune", "convert", "choir", "accompany", "mix"}
+RUN = {"analyze", "separate", "clean", "tune", "convert", "choir", "accompany", "mix", "versions"}
 @app.post("/api/projects/{pid}/run")
 def run(pid: str, op: str = Body(), params: dict = Body()):
     store.project(pid)
@@ -170,7 +170,7 @@ def run(pid: str, op: str = Body(), params: dict = Body()):
     for i in ([params["asset"]] if "asset" in params else [t["asset"] for t in params.get("tracks", [])]) or [""]:
         if store.asset(i)["project"] != pid: raise ValueError("Cette piste appartient à un autre projet.")
     for c in params.get("chords") or []: c and compose.parse_chord(c)              # refus immédiat plutôt qu'après 2 min
-    if op == "convert": store.voice(params.get("voice", ""))
+    if op in ("convert", "versions"): store.voice(params.get("voice", ""))
     return store.add_job(op, params, pid)
 @app.get("/api/jobs")
 def alljobs(): return store.all("SELECT id,project,op,status,progress,message,error,created,started,ended,result FROM jobs ORDER BY created DESC LIMIT 40")
