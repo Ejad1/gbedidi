@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 import numpy as np
 from .config import PROJECTS, RVC_G, SR
-from . import analysis, audio, clean, compose, dsp, evaluate, harmony, mix, pitch, render, rvc, seedvc, store, theory, tune
+from . import analysis, audio, clean, compose, dsp, edit, evaluate, harmony, mix, pitch, render, rvc, seedvc, store, theory, tune
 
 SKIP = {"asset", "label"}
 
@@ -44,19 +44,19 @@ def _op(kind_fn):
     return run
 
 
-def _an(a, bpm=None):
+def _an(a, bpm=None, typ=None):
     """Analyse d'une piste (mémorisée dans ses métadonnées)."""
     m = a["meta"].get("analysis")
     if m and (bpm is None or m["tempo"].get("forced") == bpm): return m
-    r = analysis.analyze(store.path(a), bpm); r["file"] = a["meta"].get("file") or r["file"]; r["tempo"]["forced"] = bpm
+    r = analysis.analyze(store.path(a), bpm, typ); r["file"] = a["meta"].get("file") or r["file"]; r["tempo"]["forced"] = bpm
     meta = {**a["meta"], "analysis": r}; store.run("UPDATE assets SET meta=? WHERE id=?", store.js(meta), a["id"]); a["meta"] = meta
     return r
 
 
 def analyze(pid, prm, progress):
     a = store.asset(prm["asset"]); progress(.1, "Analyse de la voix, de la mélodie et du tempo")
-    if prm.get("force"): a["meta"].pop("analysis", None)
-    r = _an(a, prm.get("bpm")); return {"assets": [a["id"]], "advice": r["advice"]}
+    if prm.get("force") or prm.get("type"): a["meta"].pop("analysis", None)
+    r = _an(a, prm.get("bpm"), prm.get("type")); return {"assets": [a["id"]], "advice": r["advice"]}
 
 
 @_op
@@ -85,6 +85,18 @@ def perform(pid, a, q, key, progress):
     return [_put(pid, "perform", "amelioree", f"Voix améliorée ({q.get('level', 'leger')})", y, a["id"], q, key, {**info, **m})]
 
 
+@_op
+def retouch(pid, a, q, key, progress):
+    """Retouches libres, dans l'ordre, sur n'importe quel son. La stéréo est conservée."""
+    x = audio.load_native(store.path(a)); progress(.05, "Retouches")
+    def other(i):
+        b = store.asset(i)
+        if b["project"] != pid: raise ValueError("Cette piste appartient à un autre projet.")
+        return audio.load_native(store.path(b))
+    y = edit.apply(x, q["steps"], other, progress); k = a["kind"] if a["kind"] in ("master", "acappella", "instrumental") else "retouche"
+    return [_put(pid, "retouch", k, a["label"].removesuffix(" (retouché)") + " (retouché)", y, a["id"], q, key, {"offset_changed": edit.moves_time(q["steps"])})]
+
+
 # ---------------------------------------------------------------- conversion
 @lru_cache(2)
 def _net(path): return rvc.load_net(path)
@@ -94,10 +106,10 @@ def _voice_fn(vid):
     """Retourne f(x, semitones, seed, params, progress) pour n'importe quel type de voix."""
     v = store.voice(vid); m = v["meta"]
     if v["kind"] == "zero_shot":
-        ref = audio.load(Path(v["path"]))
+        ref = audio.load(store.vpath(v))
         return v, lambda x, st, seed, q, pr: seedvc.convert(x, ref, steps=int(q.get("steps", 12)), semitones=st, seed=seed, progress=pr)
-    net, sr = _net(str(v["path"])) if v["kind"] != "base" else _net(str(RVC_G))
-    ix = Path(v["path"]).with_suffix(".npy") if v["kind"] != "base" else None; ix = np.load(ix) if ix and ix.exists() else None
+    net, sr = _net(str(store.vpath(v))) if v["kind"] != "base" else _net(str(RVC_G))
+    ix = store.vpath(v).with_suffix(".npy") if v["kind"] != "base" else None; ix = np.load(ix) if ix and ix.exists() else None
     sid = {int(k): w for k, w in m["mix"].items()} if m.get("mix") else int(m.get("sid", 0))
     return v, lambda x, st, seed, q, pr: rvc.convert(x, net, sr, sid, st, index=ix, index_rate=q.get("index_rate", .5), protect=q.get("protect", .33), noise=q.get("noise", .4), seed=seed, progress=pr)
 
@@ -141,7 +153,7 @@ def convert(pid, a, q, key, progress):
 @_op
 def versions(pid, a, q, key, progress):
     """Même phrase (8 s) chantée par chaque version enregistrée d'un modèle personnel, pour les départager à l'écoute."""
-    v = store.voice(q["voice"]); P = sorted(Path(v["path"]).parent.glob("step_*.pth"), key=lambda p: int(p.stem[5:]))
+    v = store.voice(q["voice"]); P = sorted(store.vpath(v).parent.glob("step_*.pth"), key=lambda p: int(p.stem[5:]))
     if not P: raise ValueError("Ce modèle n'a pas de versions enregistrées.")
     x = audio.load(store.path(a)); n = 8 * SR
     if len(x) > n: e = np.convolve(x[::480] ** 2, np.ones(800), "valid"); x = x[int(e.argmax()) * 480:][:n]            # passage le plus chanté
@@ -208,11 +220,11 @@ def mixdown(pid, prm, progress):
     progress(.05, "Mixage"); X = []
     for a, t in zip(A, T):
         music = a["kind"] in ("instrument", "instrumental") and a["op"] == "accompany"
-        X.append({**_track(a, t), "signal": audio.load(store.path(a), mono=a["kind"] not in ("instrument", "instrumental")), "offset": 0 if music else off})
+        X.append({**_track(a, t), "signal": audio.load_native(store.path(a)) if a["kind"] in ("instrument", "instrumental", "source", "retouche", "master") else audio.load(store.path(a)), "offset": 0 if music else off})
     m = mix.mix(X, duck=float(prm.get("duck", 2.5)), bpm=arr["meta"]["bpm"] if arr else 90, reverb_time=float(prm.get("reverb_time", 1.9)), progress=progress)
     progress(.8, "Mastering"); y = mix.master(m, float(prm.get("target", -14)), warmth=float(prm.get("warmth", .3)), width=float(prm.get("width", 1.1)))
-    label = prm.get("label") or ("Morceau masterisé" if arr else "A cappella améliorée")
-    o = _put(pid, "mixdown", "master" if arr else "acappella", label, y, A[0]["id"], q, key, {"lufs": round(dsp.lufs(y), 1), "peak_db": round(float(dsp.to_db(np.abs(y).max())), 2)})
+    label = prm.get("label") or ("Morceau masterisé" if arr or any(a["kind"] == "instrumental" for a in A) else "A cappella améliorée")
+    o = _put(pid, "mixdown", "master" if arr or any(a["kind"] in ("instrumental", "instrument") for a in A) else "acappella", label, y, A[0]["id"], q, key, {"lufs": round(dsp.lufs(y), 1), "peak_db": round(float(dsp.to_db(np.abs(y).max())), 2)})
     return {"assets": [o["id"]], "cached": False}
 
 
@@ -263,5 +275,5 @@ def _lazy(mod, fn):
     return f
 
 
-OPS = {"analyze": analyze, "separate": separate, "clean": cleanup, "tune": perform, "convert": convert, "choir": choir, "accompany": accompany, "mix": mixdown, "versions": versions, "plan": plan,
+OPS = {"analyze": analyze, "separate": separate, "clean": cleanup, "tune": perform, "convert": convert, "choir": choir, "accompany": accompany, "mix": mixdown, "versions": versions, "edit": retouch, "plan": plan,
        "dataset": _lazy("train", "prepare_job"), "train": _lazy("train", "train_job")}

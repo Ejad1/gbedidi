@@ -1,23 +1,12 @@
 """Analyse automatique d'un enregistrement et réglages conseillés."""
 from __future__ import annotations
-import json, subprocess
 import numpy as np
 from scipy import signal
 from .config import SR
 from . import audio, clean, dsp, pitch, theory
 
 
-def probe(path) -> dict:
-    from .config import ffmpeg
-    from pathlib import Path
-    exe = ffmpeg(); exe = str(Path(exe).with_name(Path(exe).name.replace("ffmpeg", "ffprobe")))
-    r = subprocess.run([exe, "-v", "error", "-select_streams", "a:0", "-show_entries",
-                        "stream=codec_name,sample_rate,channels,bit_rate:format=duration,bit_rate", "-of", "json", str(path)],
-                       capture_output=True, text=True)
-    try: j = json.loads(r.stdout); s = j["streams"][0]
-    except (ValueError, KeyError, IndexError): return {}
-    return {"codec": s["codec_name"], "sample_rate": int(s["sample_rate"]), "channels": s["channels"],
-            "bitrate_kbps": round(int(j["format"].get("bit_rate", 0)) / 1000)}
+probe = audio.probe
 
 
 def silences(x, floor, min_dur=.4):
@@ -68,9 +57,11 @@ def vibrato(f):
     return {"rate_hz": round(float(np.median([a for a, _ in r])), 1), "depth_cents": round(float(np.median([b for _, b in r])))} if r else None
 
 
-def analyze(path, bpm=None) -> dict:
-    x = audio.load(path); info = probe(path)
-    return analyze_signal(x, info, bpm)
+def analyze(path, bpm=None, typ=None) -> dict:
+    x = audio.load(path); r = analyze_signal(x, probe(path), bpm); f = r.pop("_f0")
+    from . import nature
+    d = nature.detect(path, x, f, r["instruments"]) if typ is None else {"type": typ, "forced": True}
+    r["nature"] = {**d, "label": nature.LABEL[d["type"]]}; r["advice"], r["suggested"] = advise(r); return r
 
 
 def analyze_signal(x, info=None, bpm=None) -> dict:
@@ -93,23 +84,25 @@ def analyze_signal(x, info=None, bpm=None) -> dict:
          "tuning_cents": round(off), "drift_cents": round(k["drift"]), "key": k, "tempo": bt, "vibrato": vibrato(f),
          "stability_cents": round(float(np.median([n["dev"] for n in ns])), 1) if ns else None,
          "intonation_error_cents": round(float(np.mean(np.abs(dev))), 1) if ns else None,
-         "off_notes": int(sum(abs(d) > 35 for d in dev)), "notes": ns, "phrases": theory.phrases(f, ns)}
-    r["advice"], r["suggested"] = advise(r)
+         "off_notes": int(sum(abs(d) > 35 for d in dev)), "notes": ns, "phrases": theory.phrases(f, ns), "_f0": f}
     return r
 
 
 def advise(r):
     a, s = [], {"denoise": .35, "dereverb": 0.0, "restore": 0.0, "level": "leger", "separate": False}
-    if r["instruments"] > .55: a.append("Des instruments semblent présents : séparez d'abord la voix."); s["separate"] = True
+    t = r["nature"]["type"]; sung = t == "chant"
+    if t == "chanson": a.append("Chanson avec musique : séparez la voix pour la travailler seule, la musique d'origine est gardée à côté."); s["separate"] = True
+    if t in ("musique", "autre"): return ["Aucune voix à traiter : utilisez Retoucher pour couper, changer la vitesse ou la hauteur, égaliser, ajouter des effets."], {**s, "level": None}
     if r["snr_db"] < 25: a.append("Bruit de fond marqué : débruitage conseillé."); s["denoise"] = .75
     elif r["snr_db"] < 40: s["denoise"] = .5
     if r["clipped_samples"] > 200: a.append("Saturation détectée : elle n'est pas réversible, réenregistrez plus loin du micro si possible.")
     if r["bandwidth_hz"] < 14000: a.append(f"Bande passante limitée à {r['bandwidth_hz'] / 1000:.1f} kHz (messagerie ou codec) : restauration légère."); s["restore"] = .3
     if (r["reverb_t60"] or 0) > .7: a.append("Pièce réverbérante : réduction de réverbération conseillée."); s["dereverb"] = .5
+    if t == "parole": return a or ["Voix parlée propre : traitements légers suffisants."], {**s, "level": None}
     e = r["intonation_error_cents"] or 0
     s["level"] = "naturel" if e < 12 else "leger" if e < 20 else "equilibre"
     if e >= 20: a.append(f"Écart de justesse moyen de {e:.0f} cents : correction équilibrée conseillée.")
-    if r["tempo"]["confidence"] < .35: a.append("Tempo incertain (chant libre) : vérifiez-le avant de créer l'accompagnement.")
-    if r["drift_cents"] >= 25: a.append(f"La référence de justesse dérive de {r['drift_cents']} cents pendant le chant (normal a cappella) : la correction la redresse progressivement.")
+    if sung and r["tempo"]["confidence"] < .35: a.append("Tempo incertain (chant libre) : vérifiez-le avant de créer l'accompagnement.")
+    if sung and r["drift_cents"] >= 25: a.append(f"La référence de justesse dérive de {r['drift_cents']} cents pendant le chant (normal a cappella) : la correction la redresse progressivement.")
     if abs(r["tuning_cents"]) > 15: a.append(f"Le chant est accordé à {r['tuning_cents']:+d} cents du diapason 440 Hz : il sera recalé pour jouer avec des instruments.")
     return a or ["Enregistrement propre : traitements légers suffisants."], s

@@ -8,6 +8,15 @@ HOME = Path(os.environ.get("STUDIO_HOME", Path.home() / "studio_vocal"))   # mod
 DATA = Path(os.environ.get("STUDIO_DATA", ROOT / "data"))                  # projets + voix (personnel)
 MODELS, TOOLS, ENGINES = HOME / "models", HOME / "tools", HOME / "engines"
 VOICES, PROJECTS, DB = DATA / "voices", DATA / "projects", DATA / "studio.db"
+ONLINE = os.environ.get("STUDIO_ONLINE") == "1"                            # plusieurs comptes, accessible sur Internet
+PUBLIC_URL = os.environ.get("STUDIO_URL", "http://localhost:7870").rstrip("/")
+CONTACT = os.environ.get("STUDIO_CONTACT", "")                              # adresse de signalement, affichée publiquement
+DB_URL = os.environ.get("DATABASE_URL", "") if ONLINE else ""             # PostgreSQL ; vide : SQLite local
+_n = lambda k, d: int(os.environ.get(k, d))
+MAX_BYTES = _n("STUDIO_MAX_MB", 100 if ONLINE else 500) * 2**20
+MAX_SECONDS = _n("STUDIO_MAX_SECONDS", 600 if ONLINE else 1200)
+QUOTA = {"storage": _n("STUDIO_QUOTA_MB", 1024) * 2**20, "minutes_day": _n("STUDIO_QUOTA_MINUTES", 20), "queue": 3, "projects": 50, "voices": 10,
+         "global_minutes_day": _n("STUDIO_GLOBAL_MINUTES", 240)}          # garde-fou de facture : au-delà, plus aucune tâche acceptée ce jour
 SR = 48000  # fréquence de travail unique du studio
 
 CONTENTVEC = MODELS / "contentvec_768l12.onnx"
