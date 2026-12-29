@@ -52,18 +52,17 @@ def declick(x, k=9.0):
     return y, fixed
 
 
-def dereverb(x, amount=.5, t60=.45):
-    """Soustraction spectrale de la réverbération tardive (Lebart). Traitement classique, expérimental."""
+def dereverb(x, amount=.5, t60=.7):
+    """Filtrage de la réverbération tardive prédite à partir du passé du signal. Expérimental : gain de quelques dB,
+    volontairement borné car au-delà les paroles se dégradent (mesures dans docs/RESULTATS.md)."""
     if amount <= 0: return x
-    n, hop = 2048, 480
+    n, hop, d = 2048, 480, 6                                   # 60 ms : avant, réflexions utiles à l'intelligibilité
     _, _, S = signal.stft(x, nperseg=n, noverlap=n - hop, boundary="even")
-    P = np.abs(S) ** 2
-    d = 5  # 50 ms : au-delà, l'énergie retardée est considérée comme diffuse
-    dec = np.exp(-2 * 6.9 * d * hop / SR / t60)
-    Ps = signal.lfilter([.35], [1, -.65], P, axis=1)
-    late = dec * np.pad(Ps, ((0, 0), (d, 0)))[:, :P.shape[1]]
-    g = np.maximum(1 - amount * np.sqrt(late / np.maximum(P, 1e-14)), 10 ** (-14 * amount / 20))
-    return dsp.istft(S * signal.lfilter([.6], [1, -.4], g, axis=1), len(x))
+    P = signal.lfilter([.5], [1, -.5], np.abs(S) ** 2, axis=1)
+    late = np.pad(P, ((0, 0), (d, 0)))[:, :P.shape[1]] * np.exp(-13.8 * d * hop / SR / t60)
+    snr = signal.lfilter([.4], [1, -.6], np.maximum(P - late, 0) / np.maximum(late, 1e-14), axis=1)
+    g = np.maximum(snr / (snr + 2.5 * amount), 10 ** (-24 * amount / 20)) ** min(1, 1.4 * amount)
+    return dsp.istft(S * signal.convolve2d(g, np.ones((5, 1)) / 5, mode="same", boundary="symm"), len(x))
 
 
 def bandwidth(x):

@@ -38,8 +38,8 @@ def rules(text):
             if len(v["name"]) > 2 and re.search(r"\b" + re.escape(norm(v["name"])) + r"\b", t): put("voice", v["id"], f"voix « {v['name']} »"); break
         if "voice" not in d:
             vt = re.sub(r"(choeurs?|choristes?|choir)( de| d')? ?\w+", "", t)
-            if re.search(r"(voix|chanteu\w+|timbre|version)[^,.;]{0,25}(feminin|femme|femelle)|chanteuse|female|feminis", vt): put("gender", "femme", "voix féminine")
-            elif re.search(r"(voix|timbre|version)[^,.;]{0,25}(masculin|homme|male\b)|\bmale voice|masculinis", vt): put("gender", "homme", "voix masculine")
+            if re.search(r"(voix|chanteu\w+|timbre|version)[^,.;]{0,25}(feminin|femme|femelle)|chanteuse|female|woman'?s? voice|feminis", vt): put("gender", "femme", "voix féminine")
+            elif re.search(r"(voix|timbre|version)[^,.;]{0,25}(masculin|homme|male\b)|\b(male|man'?s?) voice|masculinis", vt): put("gender", "homme", "voix masculine")
     m = re.search(r"(\d|deux|trois|quatre|cinq|plusieurs)\s+(variantes?|versions?|interpretations?|propositions?)", t)
     if m: n = {"deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "plusieurs": 3}.get(m[1]) or int(m[1]); put("variants", max(1, min(5, n)), f"{n} variantes")
     m = re.search(r"(\d{1,3}) ?% ?(de )?(conversion|force|timbre)|(conversion|force)\D{0,8}(\d{1,3}) ?%", t)
@@ -81,11 +81,9 @@ def rules(text):
     return d, why
 
 
-SCHEMA = {"type": "object", "properties": {
-    "gender": {"type": ["string", "null"], "enum": ["femme", "homme", None]}, "tune": {"type": ["string", "null"], "enum": ["naturel", "leger", "equilibre", "prononce", None]},
-    "clean": {"type": "boolean"}, "style": {"type": ["string", "null"], "enum": [*compose.STYLES, None]}, "only": {"type": "array", "items": {"type": "string", "enum": list(INST)}},
-    "remove": {"type": "array", "items": {"type": "string", "enum": list(INST)}}, "choir": {"type": ["string", "null"], "enum": [*harmony.PRESETS, None]}, "variants": {"type": "integer", "minimum": 1, "maximum": 5}},
-    "required": []}
+FIELDS = {"gender": ["femme", "homme"], "tune": ["naturel", "leger", "equilibre", "prononce"], "style": [*compose.STYLES], "only": list(INST), "remove": list(INST), "choir": [*harmony.PRESETS]}
+SCHEMA = {"type": "object", "properties": {"changes": {"type": "array", "maxItems": 6, "items": {"anyOf": [
+    {"type": "object", "properties": {"quote": {"type": "string"}, "field": {"const": f}, "value": {"enum": v}}, "required": ["quote", "field", "value"]} for f, v in FIELDS.items()]}}}, "required": ["changes"]}
 
 
 def llm_available():
@@ -94,20 +92,27 @@ def llm_available():
 
 
 def llm(text, model, timeout=120):
-    """Remplit l'intention avec un LLM local. Ne renvoie que des champs validés."""
-    sysm = ("Tu convertis une demande de production musicale en JSON. N'inclus QUE les champs explicitement demandés ; omets tout le reste. "
-            "gender: voix souhaitée. tune: force de correction des fausses notes. style: style d'accompagnement. only: instruments cités. remove: instruments à enlever. choir: choeurs/harmonies.")
+    """Demande au LLM local les changements voulus, chacun justifié par une citation exacte de la phrase."""
+    sysm = ("Tu lis une demande de production musicale et tu listes les changements demandés. Pour chacun : quote = les mots exacts copiés de la demande, field, value. "
+            "Aucun mot de la demande ne parle du sujet : n'ajoute rien. Une liste vide est une bonne réponse.\n"
+            "gender : voix chantée souhaitée. tune : force de la correction de justesse. style : style d'accompagnement. only : instrument cité. remove : instrument à enlever. choir : choeurs ou harmonies.\n"
+            "Exemple. Demande : une voix d'homme sur du jazz sans piano. Réponse : "
+            '{"changes":[{"quote":"voix d\'homme","field":"gender","value":"homme"},{"quote":"jazz","field":"style","value":"jazz"},{"quote":"sans piano","field":"remove","value":"piano"}]}')
     b = json.dumps({"model": model, "stream": False, "think": False, "format": SCHEMA, "keep_alive": 0, "options": {"temperature": 0, "num_ctx": 2048},
-                    "messages": [{"role": "system", "content": sysm}, {"role": "user", "content": text}]}).encode()
+                    "messages": [{"role": "system", "content": sysm}, {"role": "user", "content": "Demande : " + text}]}).encode()
     r = json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:11434/api/chat", b, {"Content-Type": "application/json"}), timeout=timeout))
-    o = json.loads(r["message"]["content"]); out = {}
-    for k, v in o.items():
-        s = SCHEMA["properties"].get(k)
-        if not s: continue
-        if "enum" in s and v in s["enum"]: out[k] = v
-        elif s["type"] == "array" and isinstance(v, list): v = [x for x in v if x in INST]; v and out.update({k: v})
-        elif s["type"] == "boolean" and isinstance(v, bool): out[k] = v
-        elif s["type"] == "integer" and isinstance(v, int): out[k] = max(1, min(5, v))
+    return grounded(text, json.loads(r["message"]["content"]).get("changes", []))
+
+
+def grounded(text, changes):
+    """Un petit LLM invente volontiers : on ne garde que ce qui cite la demande, une citation ne servant qu'une fois."""
+    t, used, out = norm(text), set(), {}
+    for c in changes:
+        q, f, v = norm(str(c.get("quote", ""))).strip(" .,;!?'\""), c.get("field"), c.get("value")
+        if len(q) < 3 or q not in t or q in used or v not in FIELDS.get(f, []): continue
+        used.add(q)
+        if f in ("only", "remove"): v in out.get(f, []) or out.setdefault(f, []).append(v)
+        else: out.setdefault(f, v)
     return out
 
 

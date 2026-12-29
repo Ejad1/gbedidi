@@ -98,3 +98,10 @@ def test_agent_comprend(t, want):
 
 def test_agent_retouche_successive():
     s = agent.merge({}, agent.rules(Q)[0]); u = agent.merge(s, agent.rules("ajoute de l'orgue, plus de basse")[0]); assert u["instruments"] == ["piano", "basse", "percussions", "orgue"] and u["console"]["basse"]["delta"] == 3 and u["gender"] == "femme" and u["tune"] == "leger"
+
+
+def test_dereverb_reduit_vraiment_la_queue():
+    from studio import clean
+    r = np.random.default_rng(0); n = SR * 3; t = np.arange(n) / SR; on = (t % 1 < .5).astype(float); x = (on * .3 * sum(np.sin(2 * np.pi * 220 * k * t) / k for k in range(1, 8))).astype(np.float32)
+    u = np.arange(int(SR * .9)) / SR; ir = r.standard_normal(len(u)) * np.exp(-6.9 * u / .9) * .02; ir[0] = 1; w = np.convolve(x, ir)[:n].astype(np.float32); off = (t % 1 > .6) & (t % 1 < .95); q = lambda y: 10 * np.log10((y[off] ** 2).mean() / (y[on > 0] ** 2).mean())
+    y = clean.dereverb(w, .8); assert len(y) == n and q(y) < q(w) - 3; assert clean.dereverb(w, 0) is w

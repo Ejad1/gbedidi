@@ -23,10 +23,10 @@ import numpy as np
 from studio import audio, dsp, evaluate, mix, ops, store, voices
 from studio.config import SR, PROJECTS
 store.con(); voices.seed_catalog(); pid = store.new_project("test")["id"]; x = audio.load(sys.argv[1])[:SR * 10]; s = store.add_asset(pid, "import", "source", "s", audio.save(PROJECTS / pid / "s.wav", x))["id"]; T = []
-def do(op, **p):
+def do(op, dur=10, **p):
     t = time.time(); r = ops.OPS[op](pid, p, lambda *a: None); A = [store.asset(i) for i in r["assets"]]; e = time.time() - t
     for a in A: a["kind"] in ("midi", "arrangement") or audio.verify(store.path(a))
-    T.append((op, e)); print(f"{op:10s} {e:6.1f} s  x{e / 10:.1f} temps réel  {len(A)} fichier(s) vérifié(s)", flush=True); return A
+    T.append((op, e)); print(f"{op:10s} {e:6.1f} s  x{e / dur:.1f} temps réel  {len(A)} fichier(s) vérifié(s)", flush=True); return A
 do("analyze", asset=s); c = do("clean", asset=s)[0]["id"]; t = do("tune", asset=c, level="leger", retune_to_440=True)[0]["id"]; v = do("convert", asset=t, voice="base042")[0]["id"]; M = do("accompany", asset=v, style="afrobeat"); H = do("choir", asset=v, preset="duo")
 do("mix", tracks=[{"asset": a["id"]} for a in M if a["kind"] == "instrument"] + [{"asset": v}] + [{"asset": a["id"]} for a in H])
 # séparation : on remélange voix + instrumental connus, puis on mesure ce qui est retrouvé
@@ -34,4 +34,4 @@ i = audio.load(store.path(next(a for a in M if a["kind"] == "instrumental"))); y
 S = do("separate", asset=z); w = audio.load(store.path(S[0])); n = min(n, len(w)); a, b = y[:n], w[:n]; k = a @ b / (a @ a); sdr = lambda r, e: 10 * np.log10(((r) ** 2).sum() / ((e - r) ** 2).sum()); m = y[:n] * .7 + i[:n] * .4
 print(f"séparation : rapport voix/reste {sdr(a * .7, m):.1f} dB avant, {sdr(a * k, b):.1f} dB après")
 if "--zero-shot" in sys.argv:
-    q = voices.add_reference(audio.save(PROJECTS / pid / "r.wav", np.concatenate([y, y])), "Réf", dict(owner="synthèse", source="test", license="CC0", consent=True)); s3 = store.add_asset(pid, "import", "source", "c", audio.save(PROJECTS / pid / "c.wav", x[:SR * 3]))["id"]; do("convert", asset=s3, voice=q["id"], steps=4)
+    q = voices.add_reference(audio.save(PROJECTS / pid / "r.wav", np.concatenate([y, y])), "Réf", dict(owner="synthèse", source="test", license="CC0", consent=True)); s3 = store.add_asset(pid, "import", "source", "c", audio.save(PROJECTS / pid / "c.wav", x[:SR * 3]))["id"]; do("convert", dur=3, asset=s3, voice=q["id"], steps=4)

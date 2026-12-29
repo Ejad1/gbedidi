@@ -51,3 +51,9 @@ def test_chaine_cache_et_non_destruction(c, proj):
 def test_fichier_perdu_est_recalcule(c, proj):
     """Le cache ne doit jamais annoncer un fichier qui n'existe plus."""
     pid, a = proj; q = {"op": "tune", "params": {"asset": a, "level": "naturel"}}; j = done(c, c.post(f"/api/projects/{pid}/run", json=q).json()); store.path(store.asset(j["result"]["assets"][0])).unlink(); k = done(c, c.post(f"/api/projects/{pid}/run", json=q).json()); assert k["status"] == "terminée" and not k["result"]["cached"]
+
+
+def test_llm_sans_citation_est_ignore():
+    from studio import agent
+    t = "Corrige légèrement et garde ma voix"; c = lambda q, f, v: {"quote": q, "field": f, "value": v}
+    assert agent.grounded(t, [c("Corrige légèrement", "tune", "leger"), c("Corrige légèrement", "choir", "duo"), c("avec guitare", "only", "guitare_acoustique"), c("", "style", "jazz"), c("garde ma voix", "gender", "robot")]) == {"tune": "leger"}
