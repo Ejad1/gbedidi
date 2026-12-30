@@ -1,6 +1,6 @@
 # Mettre Gbedidi en ligne
 
-**Jamais exécuté pour de vrai** : le fichier Modal se charge et le stockage est testé avec un volume simulé, mais Linux, le GPU et Modal eux-mêmes n'ont pas encore été essayés. Prévoyez une séance de mise au point.
+**Pas encore ouvert au public.** Le 30 décembre 2026, l'image s'est construite chez Modal et toute la chaîne audio a tourné sous Linux avec un GPU T4 : 48 s pour un extrait de synthèse de 10 s, moteurs à froid. Restent à essayer : le site lui-même, la base distante, l'envoi d'e-mails et le vrai volume.
 
 ```
 navigateur -> web (Modal, processeur)  -> PostgreSQL (comptes, projets, tâches)

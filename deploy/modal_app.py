@@ -23,8 +23,8 @@ def paquets():
 
 
 T, L = paquets()
-image = (modal.Image.debian_slim(python_version="3.13").apt_install("ffmpeg", "fluidsynth", "git", "libsndfile1")
-         .pip_install(*T).pip_install(*L, extra_options="--no-deps")
+image = (modal.Image.debian_slim(python_version="3.13").apt_install("ca-certificates", "ffmpeg", "fluidsynth", "git", "libsndfile1")
+         .pip_install(*T).pip_install(*L, "nvidia-curand==10.4.5.76", extra_options="--no-deps")      # curand : exigé par ONNX Runtime, absent de PyTorch
          .add_local_dir(R / "scripts", "/build/scripts", copy=True, ignore=["**/__pycache__"]).add_local_file(R / "studio/config.py", "/build/studio/config.py", copy=True).add_local_file(R / "studio/__init__.py", "/build/studio/__init__.py", copy=True).run_commands("cd /build && PYTHONPATH=/build python scripts/install.py --models-only --zero-shot --home /opt/studio")
          .env(ENV).workdir("/app").add_local_dir(R / "engines", "/app/engines", ignore=["**/__pycache__"]).add_local_dir(R / "studio", "/app/studio", ignore=["**/__pycache__"]))
 secret = modal.Secret.from_name("gbedidi")                                    # DATABASE_URL, STUDIO_URL, STUDIO_CONTACT, SMTP_*, MAIL_FROM
