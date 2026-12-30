@@ -22,7 +22,7 @@ Le code est dans le dépôt, les modèles et l'environnement Python dans `~/stud
 | Un seul code pour les deux modes | Rien de payant ni de distant n'est obligatoire, et chaque correction sert aux deux. |
 | Base hors du volume | Un volume partagé ne supporte pas les écritures concurrentes d'un même fichier, donc pas SQLite. |
 | Volume lu par son interface, non monté | Recharger un volume monté le rend vide un instant pour tous les visiteurs. |
-| Interface sans framework | Aucune étape de construction, aucune dépendance JavaScript à surveiller. |
+| Interface sans framework | Aucune étape de construction, aucune dépendance JavaScript à surveiller. Un module par famille d'écrans, une adresse par écran : [liste](DESIGN.md). |
 
 ## Décisions
 

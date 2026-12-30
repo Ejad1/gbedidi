@@ -1,19 +1,18 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gbedidi, studio vocal</title><meta name="description" content="Retouchez un chant, une voix parlée, une chanson ou une musique, en la demandant simplement."><meta name="theme-color" content="#1e0a1a"><link rel="stylesheet" href="style.css"><link rel="icon" href="logo.svg">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gbedidi, le studio de votre voix</title><meta name="description" content="Importez un chant, une voix ou une chanson, dites ce que vous imaginez, écoutez le résultat. Pensé pour les langues à tons."><meta name="theme-color" content="#0e1020">
+<link rel="preload" href="fonts/titre.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/texte.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css"><link rel="icon" href="logo.svg">
 </head>
-<body class="simple">
-<header id="top">
-  <span class="mark"><img src="logo.svg" alt=""> Gbedidi</span>
-  <nav id="views" aria-label="Espaces"><button data-v="projets">Projets</button><button data-v="studio">Studio</button><button data-v="voix">Voix</button><button data-v="train" data-local>Entraînement</button><button data-v="sys" data-local>Système</button><button data-v="compte" data-online>Compte</button></nav>
-  <div class="proj"><select id="projects" aria-label="Projet"></select><button id="newproj" class="quiet">Nouveau projet</button></div>
-  <label class="switch"><input type="checkbox" id="adv"> Mode avancé</label>
-</header>
-<main id="main"></main>
+<body>
+<a class="saut" href="#main">Aller au contenu</a>
+<header id="top"></header>
+<main id="main" tabindex="-1"></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"></dialog>
+<noscript><p style="padding:32px">Gbedidi a besoin de JavaScript pour lire et transformer vos sons.</p></noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>

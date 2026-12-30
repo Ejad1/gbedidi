@@ -28,7 +28,7 @@ scrypt (64 Mo par calcul), jetons aléatoires dont seule l'empreinte est en base
 
 ## Vérification
 
-`tests/online/` joue 30 scénarios d'attaque avec deux comptes, sur SQLite et sur PostgreSQL 16. Huit protections ont été retirées une à une pour vérifier que les tests les voient : sept ont été vues d'emblée, la huitième (bombe audio) après renforcement de son test.
+`tests/online/` joue 31 scénarios d'attaque avec deux comptes, sur SQLite et sur PostgreSQL (versions 16 et 18). Huit protections ont été retirées une à une pour vérifier que les tests les voient : sept ont été vues d'emblée, la huitième (bombe audio) après renforcement de son test.
 
 ## Risques restants
 

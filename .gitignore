@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 # enregistrements personnels : jamais versionnés
 *.mp3
+!studio/web/sons/*.mp3
 *.ogg
 *.wav
 *.m4a

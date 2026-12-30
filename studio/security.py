@@ -14,7 +14,7 @@ LOCALS = {"127.0.0.1", "localhost"}
 SITE = urlparse(PUBLIC_URL)
 CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 HEAD = {"content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "cross-origin-opener-policy": "same-origin", "cross-origin-resource-policy": "same-origin",
-        "permissions-policy": "camera=(), geolocation=(), microphone=(), payment=()"}
+        "permissions-policy": "camera=(), geolocation=(), microphone=(self), payment=()"}
 if ONLINE: HEAD["strict-transport-security"] = "max-age=31536000"
 _seen, _lk = {}, threading.Lock()
 

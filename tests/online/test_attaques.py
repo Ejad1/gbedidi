@@ -19,9 +19,16 @@ def test_toute_route_exige_un_compte():
     assert n > 30
 
 
+def test_copie_et_versions_restent_chez_leur_proprietaire(ada, eve):
+    P = f"/api/projects/{ada.pid}"; avant = ada.get("/api/account").json()["usage"]["minutes"]; n = ada.post(P + "/duplicate"); assert n.status_code == 200, n.text; Q = f"/api/projects/{n.json()['id']}"
+    assert eve.get(Q).status_code == 404 and ada.get(Q).status_code == 200 and ada.get("/api/account").json()["usage"]["minutes"] == avant            # la copie ne consomme pas de calcul
+    M = eve.post("/api/projects", json={"name": "E"}).json()["id"]; assert eve.post(f"/api/projects/{M}/restore", json={"job": ada.jid}).status_code == 404            # restaurer la version d'une autre personne dans son projet
+    assert ada.delete(Q).status_code == 200 and ada.get(P).status_code == 200
+
+
 def test_les_donnees_d_un_autre_sont_introuvables(ada, eve, wav):
     P, A, J, V = f"/api/projects/{ada.pid}", f"/api/assets/{ada.aid}", f"/api/jobs/{ada.jid}", f"/api/voices/{ada.vid}"
-    T = [("GET", P), ("PATCH", P), ("DELETE", P), ("GET", P + "/export"), ("GET", A + "/file"), ("GET", A + "/peaks"), ("GET", A + "/pitch"), ("GET", A + "/arrangement"), ("DELETE", A), ("GET", J), ("POST", J + "/cancel"), ("DELETE", V), ("GET", V + "/export"), ("GET", V + "/metrics")]
+    T = [("GET", P), ("PATCH", P), ("DELETE", P), ("GET", P + "/export"), ("GET", A + "/file"), ("GET", A + "/peaks"), ("GET", A + "/pitch"), ("GET", A + "/arrangement"), ("DELETE", A), ("GET", J), ("POST", J + "/cancel"), ("DELETE", V), ("GET", V + "/export"), ("GET", V + "/metrics"), ("GET", V + "/sample"), ("GET", P + "/intent"), ("POST", P + "/duplicate"), ("POST", P + "/restore")]
     for m, u in T: r = eve.request(m, u, json={} if m == "PATCH" else None); assert r.status_code == 404, (m, u, r.status_code, r.text[:100])
     assert eve.patch(A, json={"label": "volé"}).status_code == 404 and eve.post(P + "/import", files={"file": ("a.wav", wav)}).status_code == 404
     assert eve.post(P + "/run", json={"op": "clean", "params": {"asset": ada.aid}}).status_code == 404 and eve.post(P + "/agent", json={"text": "nettoie", "asset": ada.aid}).status_code == 404

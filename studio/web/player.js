@@ -2,7 +2,7 @@
 // compression, réverbération et mastering ne s'entendent que dans le mixage calculé.
 const db = v => 10 ** (v / 20);
 export class Player {
-  constructor() { this.ctx = null; this.buf = new Map(); this.src = []; this.t0 = 0; this.pos = 0; this.playing = false; this.nodes = new Map(); this.dur = 0; this.list = []; }
+  constructor() { this.ctx = null; this.buf = new Map(); this.src = []; this.t0 = 0; this.pos = 0; this.playing = false; this.nodes = new Map(); this.dur = 0; this.list = []; this.vol = 1; }
   async load(id) {
     this.ctx ??= new AudioContext({ sampleRate: 48000 });
     if (!this.buf.has(id)) {
@@ -21,11 +21,11 @@ export class Player {
     if (was) this.start(Math.min(at, this.dur));
   }
   start(at = this.pos) {
-    this.stopNodes(); this.ctx.resume(); this.t0 = this.ctx.currentTime + .05 - at; this.nodes = new Map();
+    this.stopNodes(); this.ctx.resume(); if (!this.out) { this.out = this.ctx.createGain(); this.out.gain.value = this.vol; this.out.connect(this.ctx.destination); } this.t0 = this.ctx.currentTime + .05 - at; this.nodes = new Map();
     for (const t of this.list) {
       const s = this.ctx.createBufferSource(); s.buffer = this.buf.get(t.id);
       const f = [["lowshelf", 180], ["peaking", 900], ["highshelf", 8000]].map(([k, q]) => { const b = this.ctx.createBiquadFilter(); b.type = k; b.frequency.value = q; return b; });
-      const g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); [s, ...f, g, p, this.ctx.destination].reduce((a, b) => (a.connect(b), b));
+      const g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); [s, ...f, g, p, this.out].reduce((a, b) => (a.connect(b), b));
       this.nodes.set(t.id, { f, g, p }); this.tweak(t);
       const o = t.offset || 0, d = at - o; if (d < s.buffer.duration) s.start(this.t0 + Math.max(o, at), Math.max(0, d)); this.src.push(s);
     }
@@ -39,5 +39,6 @@ export class Player {
   stopNodes() { this.src.forEach(s => { try { s.stop(); } catch {} }); this.src = []; }
   pause() { this.pos = this.time(); this.stopNodes(); this.playing = false; }
   time() { return this.playing ? Math.max(0, Math.min(this.ctx.currentTime - this.t0, this.dur || 1e9)) : this.pos; }
+  volume(v) { this.vol = v; this.out?.gain.setTargetAtTime(v, this.ctx.currentTime, .015); }
   seek(t) { this.pos = Math.max(0, t); if (this.playing) this.start(this.pos); }
 }

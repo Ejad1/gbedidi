@@ -78,7 +78,7 @@ def cleanup(pid, a, q, key, progress):
 @_op
 def perform(pid, a, q, key, progress):
     progress(.05, "Correction de l'interprétation"); x = audio.load(store.path(a)); q = dict(q); k = q.get("key_override"); an = _an(a) if q.get("rhythm") or q.get("level") in ("equilibre", "prononce") else None
-    args = {n: v for n, v in q.items() if n in ("level", "vibrato", "edits", "transpose", "formant", "retune_to_440", "expression", "correction", "stability", "rhythm", "dynamics", "drift")}
+    args = {n: v for n, v in q.items() if n in ("level", "vibrato", "edits", "transpose", "formant", "retune_to_440", "expression", "correction", "stability", "rhythm", "dynamics", "drift", "pitch_at")}
     y, info = tune.perform(x, key=k, beats=an["tempo"]["beats"] if an and an["tempo"]["confidence"] > .3 else None, progress=progress, **args)
     y = dsp.loudness(y, float(np.clip(dsp.lufs(x), -30, -14)))          # même niveau que la source : comparaison honnête à l'oreille
     m = evaluate.tones(pitch.f0(x)[0], pitch.f0(y)[0]) if len(x) == len(y) else {}
@@ -238,7 +238,7 @@ def plan(pid, prm, progress):
             if k not in env: raise RuntimeError(f"Étape manquante : {k}")
             return env[k]
         if isinstance(v, dict): return {a: res(b) for a, b in v.items()}
-        if isinstance(v, list): return [y for x in v for y in (res(x) if isinstance(res(x), list) else [res(x)])]
+        if isinstance(v, list): return [y for x in v for y in (res(x) if isinstance(x, str) and isinstance(res(x), list) else [res(x)])]      # « $music.tracks » se déplie, une paire reste une paire
         return v
     for i, s in enumerate(S):
         p = {k: res(v) for k, v in s["params"].items()}
@@ -253,7 +253,7 @@ def plan(pid, prm, progress):
         for x in A: env[f"{n}.{x['kind']}"] = x["id"]
         done.append({"op": s["op"], "as": n, "assets": ids, "cached": r.get("cached", False)})
     store.set_state(pid, env=env)
-    return {"steps": done, "assets": [x for d in done for x in d["assets"]], "checks": quality(done)}
+    return {"steps": done, "assets": [x for d in done for x in d["assets"]], "checks": quality(done), "text": prm.get("text") or "", "summary": prm.get("summary") or []}
 
 
 def quality(done):

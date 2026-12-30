@@ -30,11 +30,12 @@ Sous Linux : `python3 scripts/install.py` puis `./lancer.sh`. **Ce chemin est é
 
 ## Utiliser
 
-1. Déposez un son : chant, voix parlée, chanson complète, musique seule ou bruitage. Formats audio courants, notes vocales WhatsApp et vidéos. Le type est reconnu, vous pouvez le corriger.
+1. Déposez un son, ou enregistrez-vous au micro : chant, voix parlée, chanson complète, musique seule ou bruitage. Formats audio courants, notes vocales WhatsApp et vidéos. Le type est reconnu, vous pouvez le corriger.
 2. Écrivez votre demande, par exemple : « Transforme cette chanson en voix féminine naturelle, corrige légèrement les fausses notes et ajoute un accompagnement gospel avec piano, basse et percussions africaines. »
-3. Écoutez, puis demandez une retouche : « ajoute de l'orgue, un peu plus de basse ». Seul ce qui change est recalculé. Les retouches se demandent aussi : « coupe les 10 premières secondes », « accélère de 10 % », « mets une voix d'homme et garde la musique ».
+3. Vérifiez le plan proposé, étape par étape, puis lancez la création.
+4. Écoutez, comparez à l'original, puis demandez une retouche : « ajoute de l'orgue, un peu plus de basse ». Seul ce qui change est recalculé. Les retouches se demandent aussi : « coupe les 10 premières secondes », « accélère de 10 % », « mets une voix d'homme et garde la musique ».
 
-Les onglets permettent de tout régler à la main. L'original n'est jamais modifié et chaque prise reste dans l'historique.
+Vous pouvez aussi changer un accord, déplacer une note à la main ou revenir à une version précédente. Le studio avancé donne accès à toutes les pistes et à tous les réglages. L'original n'est jamais modifié et chaque prise reste dans l'historique.
 
 ## État des fonctions
 
@@ -73,6 +74,6 @@ Code sous [licence MIT](LICENSE), sauf :
 
 - [`engines/seedvc_worker.py`](engines/seedvc_worker.py), adapté de Seed-VC : [GPL-3.0](engines/LICENSE). C'est un programme séparé et facultatif ;
 - [`studio/vendor/rvc`](studio/vendor/rvc), repris de RVC : [MIT, de ses auteurs](studio/vendor/rvc/LICENSE) ;
-- la police [Andika](studio/web/fonts/LICENSE) : SIL OFL 1.1.
+- les polices [Noto Serif Display](studio/web/fonts/titre-OFL.txt) et [Onest](studio/web/fonts/texte-OFL.txt), réduites aux caractères utiles : SIL OFL 1.1.
 
-Les modèles sont téléchargés à l'installation et gardent [leurs propres licences](docs/MODELES.md). Les voix fournies viennent du corpus VCTK (CC BY 4.0). Aucun enregistrement personnel n'est inclus.
+Les modèles sont téléchargés à l'installation et gardent [leurs propres licences](docs/MODELES.md). Les voix fournies viennent du corpus VCTK (CC BY 4.0). Les extraits de `studio/web/sons` partent d'une mélodie de synthèse (`scripts/extraits_web.py`). Aucun enregistrement personnel n'est inclus.

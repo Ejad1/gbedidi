@@ -57,3 +57,20 @@ def test_llm_sans_citation_est_ignore():
     from studio import agent
     t = "Corrige légèrement et garde ma voix"; c = lambda q, f, v: {"quote": q, "field": f, "value": v}
     assert agent.grounded(t, [c("Corrige légèrement", "tune", "leger"), c("Corrige légèrement", "choir", "duo"), c("avec guitare", "only", "guitare_acoustique"), c("", "style", "jazz"), c("garde ma voix", "gender", "robot")]) == {"tune": "leger"}
+
+
+def test_ecrans_plan_versions_copie(c, proj):
+    """Écrans du parcours simple : plan ajusté, version restaurée, carte de création, copie indépendante, notes."""
+    pid, a = proj; ask = lambda **k: c.post(f"/api/projects/{pid}/agent", json={"asset": a, "execute": False, **k})
+    r = ask(text="voix féminine et corrige les notes").json(); assert r["state"]["gender"] == "femme" and "tune" in r["explicit"]
+    r = ask(text="voix féminine et corrige les notes", choices={"gender": None, "clean": False}).json(); assert {s["op"] for s in r["steps"]} == {"tune", "mix"}      # décoché = pas fait
+    assert ask(text="").status_code == 400 and ask(choices={"chords": ["Zut"]}).status_code == 400 and ask(choices={"inconnu": 1}).status_code == 400 and ask(choices={"voice": "nada"}).status_code == 404
+    N = c.get(f"/api/assets/{a}/pitch").json(); assert len(N["notes"]) >= 8 and N["key"]["name"]; n = N["notes"][2]
+    j = ask(choices={"clean": False, "tune": None, "notes": [[(n["start"] + n["end"]) / 2, n["midi"] + 2]]}, execute=True).json()["job"]; j = done(c, j); assert j["status"] == "terminée", j["error"]
+    t = store.asset(j["result"]["steps"][0]["assets"][0]); M = c.get(f"/api/assets/{t['id']}/pitch").json()["notes"]; mid = (n["start"] + n["end"]) / 2
+    got = min(M, key=lambda m: abs((m["start"] + m["end"]) / 2 - mid))["midi"]; assert abs(got - n["midi"] - 2) < .35, (got, n)      # la note a vraiment bougé
+    card = next(p for p in c.get("/api/projects").json() if p["id"] == pid); assert card["status"] == "finalisé" and card["cover"] and card["duration"] > 3
+    assert c.post(f"/api/projects/{pid}/restore", json={"job": j["id"]}).json()["known"] and c.get(f"/api/projects/{pid}/intent").json()["notes"]; c.post(f"/api/projects/{pid}/restore", json={}); assert c.get(f"/api/projects/{pid}/intent").json() == {}
+    assert c.post(f"/api/projects/{pid}/restore", json={"job": "nada"}).status_code == 404
+    q = c.post(f"/api/projects/{pid}/duplicate").json()["id"]; P, Q = c.get(f"/api/projects/{pid}").json(), c.get(f"/api/projects/{q}").json(); assert len(P["assets"]) == len(Q["assets"]) and not {x["id"] for x in P["assets"]} & {x["id"] for x in Q["assets"]}
+    assert c.delete(f"/api/projects/{q}").status_code == 200 and all(store.path(store.asset(x["id"])).is_file() for x in P["assets"])      # effacer la copie ne touche pas l'original

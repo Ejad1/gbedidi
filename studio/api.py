@@ -172,14 +172,22 @@ def system():
 @app.get("/api/catalog")
 def catalog():
     return {"styles": {k: {"label": s["label"], "tracks": s["tracks"]} for k, s in compose.STYLES.items()}, "instruments": list(compose.GM), "choirs": list(harmony.PRESETS), "kinds": voices.KINDS, "channel": mix.CHANNEL, "strip": mix.DEFAULT, "levels": tune.LEVELS,
-            "qualities": list(compose.QUAL)}
+            "qualities": compose.QUAL}
 
 
 # ---- projets
 @app.get("/api/projects")
 def projects(q: str = "", u=Me):
     L = store.all("SELECT p.id, p.name, p.created, count(a.id) n, COALESCE(max(a.created), p.created) used, COALESCE(sum(a.size), 0) size FROM projects p LEFT JOIN assets a ON a.project=p.id WHERE p.owner=? GROUP BY p.id, p.name, p.created ORDER BY used DESC", u["id"])
-    return [p for p in L if q.lower() in p["name"].lower()]
+    L = [p for p in L if q.lower() in p["name"].lower()]; best, busy = {}, {j["project"] for j in store.all("SELECT project FROM jobs WHERE owner=? AND status IN ('attente','en cours')", u["id"])}
+    for a in store.all("SELECT a.id, a.project, a.kind FROM assets a JOIN projects p ON p.id=a.project WHERE p.owner=? AND a.kind IN ('source','master','acappella') ORDER BY a.created", u["id"]):
+        if a["kind"] != "source" or a["project"] not in best: best[a["project"]] = a                # carte illustrée par le dernier résultat, sinon par l'original
+    states = {p["id"]: p["state"].get("intent") or {} for p in store.all("SELECT id, state FROM projects WHERE owner=?", u["id"])}; names = {v["id"]: v["name"] for v in store.voices_of(u["id"])} if any(states.values()) else {}
+    for p in L:
+        a, s = best.get(p["id"]), states[p["id"]]; p["cover"] = a and a["id"]; p["duration"] = store.asset(a["id"])["meta"].get("duration") if a else None
+        p["status"] = "en cours" if p["id"] in busy else "vide" if not a else "brouillon" if a["kind"] == "source" else "finalisé"
+        p["made"] = {"voice": names.get(s.get("voice")), "gender": s.get("gender"), "choir": s.get("choir"), "style": compose.STYLES[s["style"]]["label"] if s.get("style") in compose.STYLES else None, "tune": s.get("tune")} if s and a and a["kind"] != "source" else None
+    return L
 @app.post("/api/projects")
 def create(name: str = Body(embed=True, max_length=200), u=Me):
     if ONLINE and usage(u)["projects"] >= QUOTA["projects"]: raise auth.Denied(f"{QUOTA['projects']} projets maximum : supprimez-en un d'abord.", 429)
@@ -195,6 +203,26 @@ def patch(pid: str, name: str | None = Body(None, max_length=200), state: dict |
         if set(state) != {"ui"} or not isinstance(state["ui"], dict) or len(store.js(state["ui"])) > 60000: raise ValueError("Réglages d'affichage refusés.")
         store.set_state(pid, ui=state["ui"])
     return project(pid, u)
+@app.post("/api/projects/{pid}/duplicate")
+def duplicate(pid: str, u=Me):
+    """Copie complète et indépendante : fichiers, prises et réglages."""
+    p = own_project(pid, u); A = store.all("SELECT * FROM assets WHERE project=? ORDER BY created", pid)
+    if ONLINE:
+        auth.limit("copie " + u["id"], 20, 3600); room(u, sum(a["size"] or 0 for a in A))
+        if usage(u)["projects"] >= QUOTA["projects"]: raise auth.Denied(f"{QUOTA['projects']} projets maximum : supprimez-en un d'abord.", 429)
+    if shutil.disk_usage(config.DATA).free < sum(a["size"] or 0 for a in A) + 2**28: raise ValueError("Pas assez de place sur le disque pour cette copie.")
+    n = store.new_project(p["name"][:110] + " (copie)", u["id"])["id"]; ids = {a["id"]: store.nid() for a in A} | {pid: n}
+    swap = lambda o: json.loads(re.sub(r"(?<![0-9a-f])[0-9a-f]{12}(?![0-9a-f])", lambda m: ids.get(m[0], m[0]), store.js(o)))
+    try:
+        for a in A:
+            for f in [a["path"], a["meta"].get("original")]:
+                if f: s = storage.ensure(config.DATA / f); d = config.DATA / swap(f); d.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(s, d); storage.push(d)
+            store.run("INSERT INTO assets(id,project,parent,op,kind,label,params,path,meta,key,created,size) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", ids[a["id"]], n, ids.get(a["parent"], a["parent"]), a["op"], a["kind"], a["label"], store.js(swap(a["params"])), swap(a["path"]), store.js(swap(a["meta"])), a["key"], a["created"], a["size"])
+        for j in store.all("SELECT * FROM jobs WHERE project=? AND status='terminée' ORDER BY created", pid):              # l'historique suit ; sans heure de départ, il ne pèse pas sur le quota du jour
+            store.run("INSERT INTO jobs(id,project,op,params,status,progress,message,result,created,ended,owner) VALUES(?,?,?,?,?,?,?,?,?,?,?)", store.nid(), n, j["op"], store.js(swap(j["params"])), j["status"], 1, "", store.js(swap(j["result"])), j["created"], j["ended"], u["id"])
+        store.set_state(n, **swap(p["state"]))
+    except BaseException: wipe(n); raise
+    return {"id": n}
 def wipe(pid):
     shutil.rmtree(config.PROJECTS / pid, ignore_errors=True); storage.remove(config.PROJECTS / pid, folder=True)
     for t in ("assets", "jobs"): store.run(f"DELETE FROM {t} WHERE project=?" + (" AND ended IS NULL" if ONLINE and t == "jobs" else ""), pid)      # en ligne, l'historique des tâches porte le quota du jour
@@ -261,11 +289,14 @@ def peaks(aid: str, n: int = 1200, u=Me):
 @app.get("/api/assets/{aid}/pitch")
 def curve(aid: str, u=Me):
     from . import pitch
-    a = own_asset(aid, u); p = store.path(a); c = p.with_suffix(".f0")
+    a = own_asset(aid, u); p = store.path(a); c = p.with_suffix(".notes")
     if a["kind"] in ("midi", "arrangement"): raise ValueError("Cette piste n'a pas de mélodie chantée.")
     if not c.exists():
-        with decode: c.write_text(json.dumps([round(float(v), 1) for v in pitch.f0(audio.load(p))[0]])); pitch.session.cache_clear()
-    return {"hop": .01, "f0": json.loads(c.read_text())}
+        from . import theory
+        with decode:
+            f = pitch.f0(audio.load(p))[0]; pitch.session.cache_clear(); N = pitch.notes(f); k = theory.tonality([dict(n) for n in N]) if N else None
+            c.write_text(store.js({"hop": .01, "f0": [round(float(v), 1) for v in f], "notes": [{k2: round(float(n[k2]), 3) for k2 in ("start", "end", "midi")} for n in N], "key": k and {"name": k["name"], "tuning": float(k["tuning"])}}))
+    return json.loads(c.read_text())
 
 
 @app.get("/api/assets/{aid}/arrangement")
@@ -325,13 +356,26 @@ def cancel(jid: str, u=Me): own_job(jid, u); runner.cancel(jid); return own_job(
 
 # ---- agent
 @app.post("/api/projects/{pid}/agent")
-def ask(pid: str, text: str = Body(max_length=2000), asset: str = Body(max_length=16), llm: str | None = Body(None, max_length=80), execute: bool = Body(True), u=Me):
-    if not text.strip(): raise ValueError("Décrivez ce que vous voulez obtenir.")
+def ask(pid: str, text: str = Body("", max_length=2000), asset: str = Body(max_length=16), llm: str | None = Body(None, max_length=80), execute: bool = Body(True), choices: dict | None = Body(None), u=Me):
+    ch = schemas.parse(schemas.Choices, choices) if choices else None
+    if not text.strip() and not ch: raise ValueError("Décrivez ce que vous voulez obtenir.")
     own_project(pid, u); own_asset(asset, u, pid)
     if ONLINE or llm not in agent.llm_available(): llm = None
-    r = agent.interpret(pid, text, asset, llm, u["id"])
-    if r["steps"] and execute: r["job"] = enqueue("plan", {"steps": r["steps"], "text": text, "summary": r["summary"]}, u, pid); store.set_state(pid, intent=r["state"])
+    if ch and ch.get("voice"): own_voice(ch["voice"], u)
+    r = agent.interpret(pid, text, asset, llm, u["id"], ch)
+    if r["steps"] and execute: r["job"] = enqueue("plan", {"steps": r["steps"], "text": text, "summary": r["summary"], "state": r["state"]}, u, pid); store.set_state(pid, intent=r["state"])
     return r
+@app.get("/api/projects/{pid}/intent")
+def intent(pid: str, u=Me): return own_project(pid, u)["state"].get("intent") or {}
+@app.post("/api/projects/{pid}/restore")
+def restore(pid: str, job: str | None = Body(None, max_length=16, embed=True), u=Me):
+    """Revient aux réglages d'une version précédente (ou à zéro). Les sons, eux, ne sont jamais effacés."""
+    own_project(pid, u); st = None
+    if job:
+        j = store.one("SELECT * FROM jobs WHERE id=? AND owner=? AND project=?", job, u["id"], pid)
+        if not j: raise KeyError("Version introuvable")
+        st = j["params"].get("state")
+    store.set_state(pid, intent=st); return {"ok": True, "known": bool(st)}
 
 
 # ---- voix, datasets, entraînement
@@ -371,6 +415,12 @@ def vexp(vid: str, u=Me):
     v = own_voice(vid, u, True)
     if v["kind"] == "base": raise ValueError("Un mélange n'a pas de fichier à exporter.")
     out = temp_zip(); return FileResponse(voices.export(vid, out), filename=(safe(v["name"]) or "voix") + ".zip", background=BackgroundTask(out.unlink, missing_ok=True))
+@app.get("/api/voices/{vid}/sample")
+def vsample(vid: str, u=Me):
+    """L'extrait d'origine d'une voix personnelle, pour la réécouter. Réservé à son propriétaire."""
+    v = own_voice(vid, u, True)
+    if v["kind"] != "zero_shot": raise KeyError("Extrait introuvable")
+    return FileResponse(store.vpath(v))
 def wipe_voice(v):
     if v["kind"] != "base": shutil.rmtree(config.VOICES / v["id"], ignore_errors=True); storage.remove(config.VOICES / v["id"], folder=True)
     store.run("DELETE FROM voices WHERE id=?", v["id"])

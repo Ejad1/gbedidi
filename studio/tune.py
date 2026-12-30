@@ -74,12 +74,17 @@ def even_dynamics(x, f, amount):
 
 
 def perform(x, level="leger", key=None, beats=None, vibrato=1.0, edits=None, transpose=0.0, formant=1.0,
-            retune_to_440=False, expression=1.0, progress=None, **over):
+            retune_to_440=False, expression=1.0, progress=None, pitch_at=None, **over):
     """Améliore l'interprétation. `expression` >1 accentue les nuances, <1 les lisse."""
     p = {**LEVELS[level], **{k: v for k, v in over.items() if v is not None}}
     f, _ = pitch.f0(x); ns = pitch.notes(f)
     if progress: progress(.4)
     if not ns: raise ValueError("Aucune note chantée détectée dans cet enregistrement.")
+    if pitch_at:                                # notes déplacées à la main, retrouvées par leur instant : insensible à un redécoupage
+        edits = dict(edits or {})
+        for t, m in pitch_at:
+            i = min(range(len(ns)), key=lambda i: max(ns[i]["start"] - t, t - ns[i]["end"], 0))
+            if ns[i]["start"] - .12 <= t <= ns[i]["end"] + .12: edits[str(i)] = m
     k = theory.tonality(ns, key); off = k["tuning"]
     tgt, info = curve(f, ns, set(theory.scale(k)), off, vibrato=vibrato, edits=edits, transpose=transpose,
                       retune_to_440=retune_to_440, **p)

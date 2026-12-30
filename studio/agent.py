@@ -7,7 +7,7 @@ import json, re, unicodedata, urllib.request
 from . import compose, harmony, store
 
 DEFAULT = {"clean": True, "denoise": None, "tune": "leger", "vibrato": 1.0, "expression": 1.0, "voice": None, "gender": None, "strength": 1.0, "variants": 1,
-           "choir": None, "style": None, "instruments": None, "bpm": None, "seed": 1, "console": {}, "separate": False, "semitones": None, "dereverb": None, "target": -14, "edits": []}
+           "choir": None, "style": None, "instruments": None, "bpm": None, "seed": 1, "console": {}, "separate": False, "semitones": None, "dereverb": None, "target": -14, "edits": [], "presence": 0, "chords": None, "notes": None}
 
 def norm(s): return "".join(c for c in unicodedata.normalize("NFD", s.lower().replace("œ", "oe").replace("’", "'")) if unicodedata.category(c) != "Mn")
 
@@ -100,6 +100,10 @@ def rules(text, owner="local"):
     if re.search(r"vibrato", t):
         v = 0.3 if re.search(r"(sans|moins|reduis|reduire|enleve)[^,.;]{0,12}vibrato", t) else 1.5; put("vibrato", v, "vibrato réduit" if v < 1 else "vibrato accentué")
     if re.search(r"(plus|davantage)[^,.;]{0,15}(expressi|emotion|nuance)", t): put("expression", 1.3, "plus d'expressivité")
+    if re.search(r"(voix|chant|timbre)[^,.;]{0,14}(plus |tres )?(douce?|calme|apaise)\b", t): d.update(expression=.7, vibrato=.75); why.append("voix adoucie")
+    # place de la musique
+    m = re.search(r"(baisse|diminue|redui|moins fort|monte|augmente|plus fort|renforce)[^,.;]{0,24}(la musique|l'accompagnement|l'instrumental|la musique de fond)|(la musique|l'accompagnement|l'instrumental) (moins|plus) (fort|presente?)", t)
+    if m: up = bool(re.match(r"monte|augmente|plus fort|renforce", m[1] or m[4])); put("louder", 3 if up else -3, "musique plus présente" if up else "musique plus discrète")
     # choeurs
     for k, rx in CHOIR:
         if re.search(rx, t): put("choir", None if neg(rx) else k, "sans chœurs" if neg(rx) else f"chœurs : {k}"); break
@@ -110,7 +114,7 @@ def rules(text, owner="local"):
             if re.search(rx, t):
                 if k == "gospel_moderne" and re.search(r"\bewe\b|\bmina\b|kabye|africain|togo|benin|ghana", t) and "moderne" not in t: k = "gospel_africain"
                 put("style", k, f"style {compose.STYLES[k]['label']}"); break
-        if "style" not in d and re.search(r"accompagn|instrumental|arrangement|orchestr|backing|musique", t) and not re.search(r"separe|isole|(garde|conserve|laisse)\w* (la |le |l'|cette )?(musique|instrumental|accompagnement)", t): put("style", "?", "accompagnement")
+        if "style" not in d and "louder" not in d and re.search(r"accompagn|instrumental|arrangement|orchestr|backing|musique", t) and not re.search(r"separe|isole|(garde|conserve|laisse)\w* (la |le |l'|cette )?(musique|instrumental|accompagnement)", t): put("style", "?", "accompagnement")
         plus = [k for k, rx in INST.items() if re.search(rx, t) and not neg(rx)]; minus = [k for k, rx in INST.items() if neg(rx)]
         loud = {k: (3 if re.search(r"(plus (de |d'|fort\w* )?(la |le |les )?|monte[rz]? (la |le |les )?|augmente[rz]? (la |le |les )?)(" + INST[k] + ")", t) else -4 if re.search(r"(moins (de |d'|fort\w* )?(la |le |les )?|baisse[rz]? (la |le |les )?|diminue[rz]? (la |le |les )?)(" + INST[k] + ")", t) else 0) for k in INST}
         gains = {k: g for k, g in loud.items() if g}
@@ -179,7 +183,23 @@ def merge(state, d):
         if d.get("remove"): cur = [i for i in cur if i not in d["remove"]] or cur
         s["instruments"] = None if cur == list(compose.STYLES[s["style"]]["tracks"]) else cur
     for k, g in d.get("gains", {}).items(): c = dict(s["console"].get(k, {})); c["delta"] = c.get("delta", 0) + g; s["console"][k] = c
+    if d.get("louder"): s["presence"] = max(-12, min(12, s["presence"] + d["louder"]))
     if d.get("reroll"): s["seed"] = s["seed"] + 1
+    if d.get("reroll") or d.get("bpm") or d.get("edits") or d.get("undo"): s["chords"] = None        # la grille ne correspond plus aux mesures
+    if d.get("edits") or d.get("undo"): s["notes"] = None                                              # les instants ont bougé
+    return s
+
+
+def choose(s, c, before=()):
+    """Choix explicites faits à l'écran (déjà validés par schemas.Choices) : ils priment sur la phrase."""
+    s, c = dict(s), dict(c)
+    if c.pop("keep_edits", True) is False: s["edits"] = list(before)
+    if c.pop("reroll", False): s["seed"], s["chords"] = s["seed"] + 1, None
+    if "style" in c and c["style"] != s["style"] and "instruments" not in c: s["instruments"] = None
+    if "bpm" in c and c["bpm"] != s["bpm"] and "chords" not in c: s["chords"] = None
+    if c.get("voice"): s["gender"] = None
+    if "gender" in c: s["voice"] = None
+    s.update({k: v for k, v in c.items() if v is not None or k in ("tune", "voice", "gender", "choir", "style", "instruments", "bpm", "semitones", "denoise", "dereverb", "chords", "notes")})
     return s
 
 
@@ -207,7 +227,7 @@ def build(state, source, an=None, adv=None, owner="local", typ="chant"):
     if typ in ("musique", "autre"):
         if not S: raise ValueError("Cet enregistrement ne contient pas de voix : demandez une retouche (couper, vitesse, hauteur, écho, fondu…).")
         return S
-    voice_work = state["clean"] or state["tune"] or state["voice"] or state["gender"] or state["style"] or state["choir"] or state["separate"]
+    voice_work = state["clean"] or state["tune"] or state["voice"] or state["gender"] or state["style"] or state["choir"] or state["separate"] or state["notes"]
     if not voice_work: return S
     if state["separate"] or typ == "chanson" or adv.get("separate"):
         S.append({"op": "separate", "as": "sep", "params": {"asset": cur}}); cur = "$sep.voix"
@@ -215,21 +235,23 @@ def build(state, source, an=None, adv=None, owner="local", typ="chant"):
     if state["clean"]:
         S.append({"op": "clean", "as": "clean", "params": {"asset": cur, "denoise_amt": state["denoise"] if state["denoise"] is not None else adv.get("denoise", .5),
                   "dereverb_amt": state["dereverb"] if state["dereverb"] is not None else adv.get("dereverb", 0), "restore": adv.get("restore", 0)}}); cur = "$clean"
-    if (state["tune"] and typ != "parole") or state["style"]:            # même sans correction, un accompagnement exige une référence stable
+    if (state["tune"] and typ != "parole") or state["style"] or state["notes"]:            # même sans correction, un accompagnement exige une référence stable
         p = {"asset": cur, "level": state["tune"] or "naturel", "vibrato": state["vibrato"], "expression": state["expression"], "retune_to_440": bool(state["style"])}
         if not state["tune"]: p.update(correction=0, stability=0, dynamics=0, rhythm=0)
+        if state["notes"]: p["pitch_at"] = state["notes"]
         S.append({"op": "tune", "as": "tune", "params": p}); cur = "$tune"
     v = state["voice"] or (pick_voice(state["gender"], owner)["id"] if state["gender"] else None); dry = cur
     if v: S.append({"op": "convert", "as": "voice", "params": {"asset": cur, "voice": v, "strength": state["strength"], "variants": state["variants"], "semitones": state["semitones"]}}); cur = "$voice"
     tracks = [cur]
     if state["style"]:
-        S.append({"op": "accompany", "as": "music", "params": {"asset": cur, "style": state["style"], "instruments": state["instruments"], "bpm": state["bpm"], "seed": state["seed"]}})
+        S.append({"op": "accompany", "as": "music", "params": {"asset": cur, "style": state["style"], "instruments": state["instruments"], "bpm": state["bpm"], "seed": state["seed"], **({"chords": state["chords"]} if state["chords"] else {})}})
     if state["choir"]:
         p = {"asset": cur, "preset": state["choir"]}
         if state["style"]: p["arrangement"] = "$music.arrangement"
         S.append({"op": "choir", "as": "choir", "params": p})
     base = [cur] + (["$choir.tracks"] if state["choir"] else []); con = {}
-    for k, c in state["console"].items(): con[k] = {"gain": compose.GM[k][2] + c["delta"]} if k in compose.GM else {}
+    for k in {*state["console"], *((state["instruments"] or compose.STYLES[state["style"]]["tracks"]) if state["style"] and state["presence"] else ())}:
+        if k in compose.GM: con[k] = {"gain": compose.GM[k][2] + state["console"].get(k, {}).get("delta", 0) + state["presence"]}
     S.append({"op": "mix", "as": "acappella", "params": {"tracks": base, "label": "Voix parlée finalisée" if typ == "parole" else "A cappella améliorée"}})
     if bed: S.append({"op": "mix", "as": "remix", "params": {"tracks": base + bed, "target": state["target"], "label": "Chanson remixée"}})
     if state["style"]:
@@ -238,18 +260,20 @@ def build(state, source, an=None, adv=None, owner="local", typ="chant"):
     return S
 
 
-def interpret(pid, text, source, model=None, owner="local"):
-    """Retourne {intent, state, steps, summary, engine}. N'exécute rien."""
+def interpret(pid, text, source, model=None, owner="local", choices=None):
+    """Retourne {intent, state, steps, summary, engine}. N'exécute rien. `choices` : réglages faits à l'écran."""
     d, why = rules(text, owner); eng = "règles"
-    if model:
+    if model and text.strip():
         try:
             l = llm(text, model); eng = f"règles + {model}"
             for k, v in l.items():                 # les règles, déterministes, priment en cas de conflit
                 if k not in d and not (k in ("only", "remove") and ("only" in d or "add" in d or "remove" in d)): d[k] = v; why.append(f"{k} : {v} (LLM)")
         except Exception as e: why.append(f"LLM indisponible ({type(e).__name__}) : règles seules")
-    if not d: return {"intent": {}, "steps": [], "summary": [], "engine": eng}
+    if not d and not choices: return {"intent": {}, "steps": [], "summary": [], "engine": eng}
     P = store.project(pid); a = store.asset(source); an = a["meta"].get("analysis") or next((x["meta"].get("analysis") for x in store.all("SELECT * FROM assets WHERE project=? AND kind='source' ORDER BY created", pid)), None); an = an and {**an, "duration": a["meta"].get("duration", an["duration"])}; typ = ((an or {}).get("nature") or {}).get("type", "chant"); old = P["state"].get("intent") or {}
     if not old and set(d) <= {"edits", "semitones", "undo"}: old = {"clean": False, "tune": None}          # « coupe le début » ne demande pas de nettoyer
     if d.get("semitones") is not None and re.search(r"seulement|juste", norm(text)): old = {**old, "tune": None}
-    state = merge(old, d)
-    return {"intent": d, "state": state, "steps": build(state, source, an, (an or {}).get("suggested"), owner, typ), "summary": why, "engine": eng}
+    if not old and a["op"] not in ("import", "retouch"): old = {"clean": False, "tune": None}               # prise déjà travaillée : ne pas la retraiter
+    state = merge(old, d); mine = [k for k in ("tune", "style", "voice", "gender", "choir") if k in d]
+    if choices: state = choose(state, choices, old.get("edits") or [])
+    return {"intent": d, "state": state, "steps": build(state, source, an, (an or {}).get("suggested"), owner, typ), "summary": why, "engine": eng, "explicit": mine, "type": typ}
